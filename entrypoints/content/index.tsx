@@ -22,13 +22,19 @@ function getRepoPath() {
   }
 }
 
-function findAnchor() {
-  return (
-    document.querySelector('[data-testid="top-nav-right"]') ??
-    document.querySelector(".AppHeader-globalBar-end .AppHeader-search") ??
-    document.querySelector('[data-testid="repo-header-actions"]') ??
-    document.getElementById("repository-details-container")
+// Branch names can contain slashes. Let the presence of the clone menu
+// distinguish a branch overview from a directory within that branch.
+const overviewPath = /^\/[^/]+\/[^/]+(?:\/tree\/.+)?\/?$/;
+
+function findCodeButton() {
+  const buttons = document.querySelectorAll<HTMLButtonElement>(
+    ':is(react-app[app-name="code-view"], #repo-content-pjax-container) button[data-variant="primary"][aria-haspopup]:not([aria-haspopup="false"])',
   );
+  for (const button of buttons) {
+    if ((button.querySelector(".octicon-code") || button.textContent?.trim() === "Code") &&
+        button.getClientRects().length) return button;
+  }
+  return null;
 }
 
 export default defineContentScript({
@@ -36,7 +42,7 @@ export default defineContentScript({
   cssInjectionMode: "ui",
 
   async main(ctx) {
-    let anchor: Element | null = null;
+    let anchor: HTMLButtonElement | null = null;
     let repoPath: string | undefined;
 
     // Create one host for the lifetime of the document, even across SPA visits.
@@ -44,37 +50,61 @@ export default defineContentScript({
       name: "ai-code-view",
       position: "inline",
       inheritStyles: true, // style.css resets :host and controls its flex sizing.
-      anchor: () => anchor,
-      append: "before",
+      // Keep App's shortcuts active in a detached shadow tree on repository
+      // pages without a clone menu (for example, file and issue pages).
+      append: (_, host) => anchor?.after(host),
       onMount: (container) => ReactDOM.createRoot(container),
       onRemove: (root) => root?.unmount(),
     });
     if (ctx.isInvalid) return;
-    ui.shadowHost.setAttribute("data-turbo-temporary", "");
+    const host = ui.shadowHost;
+    host.setAttribute("data-turbo-temporary", "");
+    const inPlace = () => anchor?.isConnected && anchor.nextElementSibling === host;
+
+    // The clone button's action group shares a row with the branch picker.
+    // If the row runs out of space, leave GitHub's controls untouched.
+    const fitButton = () => {
+      const row = anchor?.parentElement?.parentElement;
+      if (!row?.clientWidth) return;
+      host.hidden = false;
+      host.removeAttribute("data-compact");
+      if (row.scrollWidth <= row.clientWidth) return;
+      host.setAttribute("data-compact", "");
+      host.hidden = row.scrollWidth > row.clientWidth;
+    };
+    const resize = new ResizeObserver(fitButton);
+    // React replaces the loading label after reading settings. A hidden host
+    // has no size changes for ResizeObserver to detect.
+    const rendered = new MutationObserver(fitButton);
+    rendered.observe(ui.uiContainer, { childList: true, subtree: true });
 
     let pathname: string;
     const sync = () => {
       pathname = location.pathname;
       const nextRepo = getRepoPath();
-      const nextAnchor = nextRepo ? findAnchor() : null;
-      if (nextRepo === repoPath && nextAnchor === anchor && ui.shadowHost.isConnected) return;
+      const nextAnchor = nextRepo && overviewPath.test(pathname) ? findCodeButton() : null;
+      if (nextRepo === repoPath && nextAnchor === anchor && (!anchor || inPlace())) return;
 
+      resize.disconnect();
       if (ui.mounted) ui.remove();
       anchor = nextAnchor;
       repoPath = nextRepo;
-      if (anchor && repoPath) {
+      if (repoPath) {
+        host.hidden = false;
         ui.mount();
         ui.mounted?.render(<App repoPath={repoPath} />);
+        const row = anchor?.parentElement?.parentElement;
+        if (row) resize.observe(row);
       }
     };
 
-    // GitHub may hydrate or replace the header without changing the URL.
+    // GitHub may hydrate or replace the toolbar without changing the URL.
     // Avoid rescanning the document for unrelated mutations on a mounted page.
     let frame = 0;
     const observer = new MutationObserver(() => {
       if (frame) return;
       if (pathname === location.pathname) {
-        if (anchor?.isConnected && ui.shadowHost.isConnected) return;
+        if (inPlace() || (repoPath && !overviewPath.test(pathname))) return;
         // A dashboard or user profile cannot become a repository without navigation.
         if (!/^\/[^/]+\/[^/]+/.test(pathname)) return;
       }
@@ -86,6 +116,8 @@ export default defineContentScript({
     observer.observe(document, { childList: true, subtree: true, attributeFilter: ["content", "href"] });
     ctx.onInvalidated(() => {
       observer.disconnect();
+      resize.disconnect();
+      rendered.disconnect();
       cancelAnimationFrame(frame);
     });
 

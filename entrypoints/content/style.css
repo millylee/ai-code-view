@@ -3,9 +3,14 @@
   position: relative;
   display: inline-block;
   flex: none;
-  margin-inline-start: 8px;
+  align-self: center;
+  line-height: 0;
   vertical-align: middle;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+}
+
+:host([hidden]) {
+  display: none;
 }
 
 * {
@@ -37,7 +42,7 @@
   font-size: 14px;
   height: 32px;
   gap: 4px;
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s;
   vertical-align: middle;
   box-sizing: border-box;
   outline: none;
@@ -48,8 +53,24 @@
   border-color: #2ea043;
 }
 
+.read-button:focus-visible {
+  outline: 2px solid var(--focus-outlineColor, #0969da);
+  outline-offset: 2px;
+}
+
 .read-button svg {
   flex-shrink: 0;
+}
+
+:host([data-compact]) .read-button {
+  width: 32px;
+  padding: 0;
+  gap: 0;
+  font-size: 0;
+}
+
+:host([data-compact]) .read-button svg:last-child {
+  display: none;
 }
 
 .read-dropdown {
