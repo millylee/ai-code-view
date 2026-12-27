@@ -13,10 +13,11 @@
             margin: 0 auto;
             padding: 20px;
             background-color: #f5f5f5;
+            overflow-wrap: anywhere;
         }
         .container {
             background-color: white;
-            padding: 40px;
+            padding: clamp(16px, 5vw, 40px);
             border-radius: 8px;
             box-shadow: 0 2px 10px rgba(0,0,0,0.1);
         }
@@ -32,7 +33,7 @@
             margin-bottom: 15px;
         }
         .last-updated {
-            color: #7f8c8d;
+            color: #556568;
             font-style: italic;
             margin-bottom: 30px;
         }
@@ -54,104 +55,40 @@
     </style>
 </head>
 <body>
-    <div class="container">
+    <main class="container">
+        <nav aria-label="Language"><a href="privacy-policy-zh.html" hreflang="zh-CN" lang="zh-CN">简体中文</a></nav>
         <h1>AI Code View (爱码视) Privacy Policy</h1>
-        <p class="last-updated">Last Updated: January 1, 2024</p>
+        <p class="last-updated">Updated <time datetime="2026-12-27">December 27, 2026</time></p>
+        <p>This policy covers the AI Code View browser extension. It adds a <strong>Read</strong> button to GitHub repositories so you can open them in a code viewer or an AI analysis service.</p>
 
-        <div class="section">
-            <h2>1. Information Collection</h2>
-            <p>AI Code View (爱码视) browser extension is committed to protecting your privacy. The types of information we collect include:</p>
+        <section class="section">
+            <h2>1. How the extension identifies a repository</h2>
+            <p>On <code>https://github.com/</code> pages, the extension checks the URL path and repository metadata or navigation links to identify the owner and repository name. For example, on a file page in <code>millylee/ai-code-view</code>, it uses that repository name and owner to build the destination link.</p>
+            <p>The extension processes this information in your browser. It does not save a history of repositories or collect or upload source code. Opening a GitHub page or hovering over the button does not send the repository name to a viewing service.</p>
+        </section>
+
+        <section class="section">
+            <h2>2. When a service receives the repository name</h2>
+            <p>Clicking <strong>Read</strong> opens your default service. You can also select a service from the menu or press an enabled shortcut. The extension checks key combinations in the browser to recognize shortcuts. It does not record or transmit keystrokes.</p>
+            <p>Your browser opens a URL containing <code>owner/repository</code> at the selected service. The built-in choices are GitHub.dev, GitHub1s, Sourcegraph, ZRead and DeepWiki. Each service handles visits under its own privacy policy.</p>
+            <p class="highlight"><strong>Private repositories.</strong> The destination can see the owner and repository name even if it cannot access the code. If those names are confidential, avoid using the button, menu or shortcuts for that repository.</p>
+        </section>
+
+        <section class="section">
+            <h2>3. Settings, sync and reset</h2>
+            <p>The extension uses the <code>storage</code> permission to remember your default service, enabled sites, keyboard shortcuts and whether links open in a new tab. It stores these preferences in the browser’s <a href="https://developer.chrome.com/docs/extensions/reference/api/storage#storage-areas">storage.sync</a> area. Chrome can sync them across devices when sync is enabled. When sync is off, Chrome stores them locally.</p>
             <ul>
-                <li><strong>Basic Browser Information:</strong> Browser version, operating system type</li>
-                <li><strong>Usage Data:</strong> Extension feature usage frequency, crash reports</li>
-                <li><strong>Code Display Settings:</strong> Theme preferences, font size settings saved in the extension</li>
+                <li>Click the extension icon to review your preferences. You can disable sites under <strong>Sites Management</strong> and turn shortcuts off under <strong>Shortcuts</strong>.</li>
+                <li>To remove your custom preferences, choose <strong>General Settings → Reset to Default</strong>. This replaces your saved preferences with the defaults. Chrome controls syncing of those changes.</li>
+                <li>Disable or uninstall the extension to stop it running. Resetting preferences does not erase records held by services you have visited.</li>
             </ul>
-            <div class="highlight">
-                <p><strong>Important Note:</strong> We do not collect, store, or transmit your code content, personal information, or sensitive data.</p>
-            </div>
-        </div>
+        </section>
 
-        <div class="section">
-            <h2>2. Information Use</h2>
-            <p>We use the collected information for:</p>
-            <ul>
-                <li>Improving extension functionality and user experience</li>
-                <li>Fixing bugs and technical issues</li>
-                <li>Analyzing usage trends to optimize features</li>
-                <li>Providing customer support services</li>
-            </ul>
-        </div>
-
-        <div class="section">
-            <h2>3. Data Storage</h2>
-            <p>All data is stored locally in your browser:</p>
-            <ul>
-                <li>Settings and preferences are saved in browser's local storage</li>
-                <li>No data is sent to external servers</li>
-                <li>You can clear browser data at any time to delete this information</li>
-            </ul>
-        </div>
-
-        <div class="section">
-            <h2>4. Third-Party Services</h2>
-            <p>AI Code View (爱码视) may use the following third-party services:</p>
-            <ul>
-                <li><strong>Google Analytics:</strong> Used to collect anonymous usage statistics to help us understand extension usage and improve the product</li>
-                <li><strong>Information collected by Google:</strong>
-                    <ul>
-                        <li>Browser type and version</li>
-                        <li>Operating system information</li>
-                        <li>Extension feature usage frequency</li>
-                        <li>Anonymous user identifiers</li>
-                    </ul>
-                </li>
-            </ul>
-            <div class="warning">
-                <p><strong>Important Notice:</strong> Currently, this extension does not provide built-in user control options to disable Google Analytics. Google Analytics usage is governed by their <a href="https://policies.google.com/privacy" target="_blank">Privacy Policy</a>. You may limit data collection through your browser's privacy settings or third-party ad-blocking extensions.</p>
-            </div>
-        </div>
-
-        <div class="section">
-            <h2>5. Data Security</h2>
-            <p>We take the following measures to protect your data:</p>
-            <ul>
-                <li>All data is stored locally with no network transmission</li>
-                <li>No sensitive personal information is collected</li>
-                <li>Regular extension updates to fix security vulnerabilities</li>
-            </ul>
-        </div>
-
-        <div class="section">
-            <h2>6. Cookie Usage</h2>
-            <p>AI Code View (爱码视) does not use cookies or any similar tracking technologies.</p>
-        </div>
-
-        <div class="section">
-            <h2>7. Children's Privacy Protection</h2>
-            <p>We do not knowingly collect personal information from children under 13 years of age. If you are a parent or guardian and believe your child has provided us with information, please contact us.</p>
-        </div>
-
-        <div class="section">
-            <h2>8. Policy Updates</h2>
-            <p>We may update this privacy policy from time to time. For significant changes, we will notify you within the extension or through other means. We recommend reviewing this policy periodically for the latest information.</p>
-        </div>
-
-        <div class="section">
-            <h2>9. Contact Us</h2>
-            <p>If you have any questions or suggestions about this privacy policy, please contact us at:</p>
-            <p>GitHub: <a href="http://github.com/millylee/ai-code-view">http://github.com/millylee/ai-code-view</a></p>
-        </div>
-
-        <div class="section">
-            <h2>10. User Rights</h2>
-            <p>You have the following rights:</p>
-            <ul>
-                <li>View extension data stored in your browser</li>
-                <li>Clear extension data from your browser</li>
-                <li>Uninstall the extension to stop all data collection</li>
-                <li>Opt out of anonymous usage data collection</li>
-            </ul>
-        </div>
-    </div>
+        <section class="section">
+            <h2>4. Analytics and contact</h2>
+            <p>The extension has no developer-operated backend. It does not use Google Analytics or send usage statistics, browser details or crash reports to the developer.</p>
+            <p>For questions, visit <a href="https://github.com/millylee/ai-code-view/issues">AI Code View on GitHub Issues</a>. Issues are public. Please leave out private repository names, code and credentials.</p>
+        </section>
+    </main>
 </body>
 </html>

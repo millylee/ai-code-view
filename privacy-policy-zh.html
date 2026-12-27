@@ -13,10 +13,11 @@
             margin: 0 auto;
             padding: 20px;
             background-color: #f5f5f5;
+            overflow-wrap: anywhere;
         }
         .container {
             background-color: white;
-            padding: 40px;
+            padding: clamp(16px, 5vw, 40px);
             border-radius: 8px;
             box-shadow: 0 2px 10px rgba(0,0,0,0.1);
         }
@@ -32,7 +33,7 @@
             margin-bottom: 15px;
         }
         .last-updated {
-            color: #7f8c8d;
+            color: #556568;
             font-style: italic;
             margin-bottom: 30px;
         }
@@ -54,104 +55,40 @@
     </style>
 </head>
 <body>
-    <div class="container">
+    <main class="container">
+        <nav aria-label="语言"><a href="privacy-policy.html" hreflang="en" lang="en">English</a></nav>
         <h1>爱码视 (AI Code View) 隐私政策</h1>
-        <p class="last-updated">最后更新：2024年1月1日</p>
+        <p class="last-updated">更新于 <time datetime="2026-12-27">2026 年 12 月 27 日</time></p>
+        <p>本政策适用于爱码视浏览器扩展。扩展在 GitHub 仓库页面添加<strong>「阅读」</strong>按钮，方便您在代码阅读或 AI 分析平台打开当前仓库。</p>
 
-        <div class="section">
-            <h2>1. 信息收集</h2>
-            <p>爱码视 (AI Code View) 浏览器扩展致力于保护您的隐私。我们收集的信息类型包括：</p>
+        <section class="section">
+            <h2>1. 扩展如何识别仓库</h2>
+            <p>在 <code>https://github.com/</code> 页面上，扩展会核对网址路径和页面中的仓库元数据或导航链接，识别仓库所有者和仓库名称。例如，在 <code>millylee/ai-code-view</code> 的文件页面上，扩展会用这两部分信息生成目标链接。</p>
+            <p>扩展在浏览器内处理这些信息，不保存仓库浏览历史，也不收集或上传源代码。仅打开 GitHub 页面或将鼠标悬停在按钮上，不会将仓库名称发送给阅读或分析平台。</p>
+        </section>
+
+        <section class="section">
+            <h2>2. 目标平台何时会收到仓库名称</h2>
+            <p>点击<strong>「阅读」</strong>会打开默认平台，您也可以从菜单选择平台或按下已启用的快捷键。扩展在浏览器内匹配快捷键组合，不记录或发送按键内容。</p>
+            <p>浏览器会访问所选平台，网址中包含<code>仓库所有者/仓库名</code>。内置平台包括 GitHub.dev、GitHub1s、Sourcegraph、ZRead 和 DeepWiki。各平台按照各自的隐私政策处理访问数据。</p>
+            <p class="highlight"><strong>私有仓库提醒</strong>　即使目标平台没有读取代码的权限，也能看到仓库所有者和仓库名。如果这些名称需要保密，请勿在该仓库使用阅读按钮、菜单或快捷键。</p>
+        </section>
+
+        <section class="section">
+            <h2>3. 设置、同步与重置</h2>
+            <p>扩展使用 <code>storage</code> 权限，记住默认平台、已启用的站点、快捷键设置以及是否在新标签页中打开链接。这些偏好保存在浏览器的 <a href="https://developer.chrome.com/docs/extensions/reference/api/storage#storage-areas">storage.sync</a> 存储区中。开启同步后，Chrome 可以在多台设备间同步这些设置。关闭同步时，Chrome 将设置保存在本地。</p>
             <ul>
-                <li><strong>浏览器基本信息：</strong>浏览器版本、操作系统类型</li>
-                <li><strong>使用数据：</strong>扩展功能使用频率、崩溃报告</li>
-                <li><strong>代码显示设置：</strong>您在扩展中保存的主题偏好、字体大小设置</li>
+                <li>点击扩展图标可以查看偏好。您可以在「站点管理」中停用站点，在「快捷键」中关闭快捷键。</li>
+                <li>如需清除自定义偏好，请选择<strong>「基本设置 → 重置为默认」</strong>。这会用默认值覆盖已保存的偏好，变更的同步由 Chrome 管理。</li>
+                <li>停用或卸载扩展可使其停止运行。重置偏好不会清除您访问过的平台所保留的记录。</li>
             </ul>
-            <div class="highlight">
-                <p><strong>重要说明：</strong>我们不会收集、存储或传输您的代码内容、个人信息或敏感数据。</p>
-            </div>
-        </div>
+        </section>
 
-        <div class="section">
-            <h2>2. 信息使用</h2>
-            <p>我们使用收集的信息用于：</p>
-            <ul>
-                <li>改进扩展的功能和用户体验</li>
-                <li>修复错误和技术问题</li>
-                <li>分析使用趋势以优化功能</li>
-                <li>提供客户支持服务</li>
-            </ul>
-        </div>
-
-        <div class="section">
-            <h2>2. 数据存储</h2>
-            <p>所有数据都存储在您的本地浏览器中：</p>
-            <ul>
-                <li>设置和偏好保存在浏览器的本地存储中</li>
-                <li>不会将数据发送到外部服务器</li>
-                <li>您可以随时清除浏览器数据来删除这些信息</li>
-            </ul>
-        </div>
-
-        <div class="section">
-            <h2>3. 第三方服务</h2>
-            <p>爱码视 (AI Code View) 可能使用以下第三方服务：</p>
-            <ul>
-                <li><strong>Google Analytics：</strong>用于收集匿名的使用统计数据，帮助我们了解扩展的使用情况并改进产品</li>
-                <li><strong>Google 收集的信息：</strong>
-                    <ul>
-                        <li>浏览器类型和版本</li>
-                        <li>操作系统信息</li>
-                        <li>扩展功能使用频率</li>
-                        <li>匿名用户标识符</li>
-                    </ul>
-                </li>
-            </ul>
-            <div class="warning">
-                <p><strong>重要说明：</strong>目前本扩展未提供内置的用户控制选项来禁用 Google Analytics。Google Analytics 的使用受其<a href="https://policies.google.com/privacy" target="_blank">隐私政策</a>约束。您可以通过浏览器的隐私设置或第三方广告拦截插件来限制数据收集。</p>
-            </div>
-        </div>
-
-        <div class="section">
-            <h2>4. 数据安全</h2>
-            <p>我们采取以下措施保护您的数据：</p>
-            <ul>
-                <li>所有数据本地存储，无需网络传输</li>
-                <li>不收集敏感个人信息</li>
-                <li>定期更新扩展以修复安全漏洞</li>
-            </ul>
-        </div>
-
-        <div class="section">
-            <h2>5. Cookie 使用</h2>
-            <p>爱码视 (AI Code View) 不使用 Cookie 或任何类似的跟踪技术。</p>
-        </div>
-
-        <div class="section">
-            <h2>6. 儿童隐私保护</h2>
-            <p>我们不会有意收集 13 岁以下儿童的个人信息。如果您是家长或监护人，并认为您的孩子向我们提供了信息，请联系我们。</p>
-        </div>
-
-        <div class="section">
-            <h2>7. 政策更新</h2>
-            <p>我们可能会不时更新此隐私政策。重大变更时，我们会在扩展内或通过其他方式通知您。建议您定期查看此政策以了解最新信息。</p>
-        </div>
-
-        <div class="section">
-            <h2>8. 联系我们</h2>
-            <p>如果您对此隐私政策有任何疑问或建议，请通过以下方式联系我们：</p>
-            <p>GitHub：<a href="http://github.com/millylee/ai-code-view">http://github.com/millylee/ai-code-view</a></p>
-        </div>
-
-        <div class="section">
-            <h2>9. 用户权利</h2>
-            <p>您拥有以下权利：</p>
-            <ul>
-                <li>查看浏览器中存储的扩展数据</li>
-                <li>清除浏览器中的扩展数据</li>
-                <li>卸载扩展以停止所有数据收集</li>
-                <li>选择不参与匿名的使用数据收集</li>
-            </ul>
-        </div>
-    </div>
+        <section class="section">
+            <h2>4. 使用统计与联系渠道</h2>
+            <p>扩展没有开发者运营的后端服务，不使用 Google Analytics，也不会向开发者发送使用统计、浏览器信息或崩溃报告。</p>
+            <p>如有疑问，欢迎通过 <a href="https://github.com/millylee/ai-code-view/issues">爱码视的 GitHub Issues</a> 联系开发者。这里的内容公开可见，请勿提供私有仓库名称、代码或凭据。</p>
+        </section>
+    </main>
 </body>
 </html>
