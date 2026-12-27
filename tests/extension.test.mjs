@@ -75,9 +75,9 @@ test('reading menu, navigation and settings in Chromium', async t => {
   }
 
   const app = page.locator('react-app');
-  async function checkPlacement() {
-    const clone = app.locator('#toolbar > button[data-variant=primary]');
-    await app.locator('#toolbar > button[data-variant=primary] + ai-code-view .read-button:not([disabled])').waitFor();
+  async function checkPlacement(root = app) {
+    const clone = root.locator('#toolbar > button[data-variant=primary]');
+    await root.locator('#toolbar > button[data-variant=primary] + ai-code-view .read-button:not([disabled])').waitFor();
     assert.equal(await host.count(), 1);
     const [left, right] = await Promise.all([clone.boundingBox(), button.boundingBox()]);
     assert.equal(right.height, left.height);
@@ -85,7 +85,7 @@ test('reading menu, navigation and settings in Chromium', async t => {
     assert.equal(right.x - left.x - left.width, 8);
   }
 
-  await t.test('ignores global controls and waits for the file toolbar', async () => {
+  await t.test('ignores global controls and waits for the signed-out file toolbar', async () => {
     await page.goto('https://github.com/example/alpha');
     await page.evaluate(() => document.head.insertAdjacentHTML('beforeend',
       '<meta name="octolytics-dimension-repository_nwo" content="example/alpha">'));
@@ -163,5 +163,47 @@ test('reading menu, navigation and settings in Chromium', async t => {
     await page.locator('header').evaluate(el => el.innerHTML = '<a data-tab-item="code" href="/example/alpha">Code</a>');
     await app.evaluate((el, html) => el.innerHTML = html, toolbar);
     assert.equal(await host.count(), 0);
+  });
+
+  await t.test('places Read next to Code in the signed-in split pane without a legacy wrapper', async () => {
+    await page.goto('https://github.com/example/alpha');
+    await page.evaluate(html => {
+      document.head.insertAdjacentHTML('beforeend',
+        '<meta name="octolytics-dimension-repository_nwo" content="example/alpha">');
+      document.querySelector('react-app').outerHTML = html;
+    }, '<main id="ui-service-main-content">' + code +
+      '<div id="repos-split-pane-content">' +
+      '<button data-variant="primary" aria-haspopup="true">Code</button>' +
+      '<style>#toolbar button { white-space: nowrap; }</style>' +
+      '<div id="row" style="display:flex;gap:8px;width:640px">' +
+      '<button style="flex:none;width:120px">main</button>' + toolbar + '</div></div></main>');
+    const pane = page.locator('#repos-split-pane-content');
+    const row = pane.locator('#row');
+    const clone = row.locator('button:has(svg.octicon-code)');
+    await checkPlacement(pane);
+    await row.getByRole('button', { name: 'Add file' }).click({ trial: true });
+    const initial = await clone.boundingBox();
+    // Leave room for the native controls only, regardless of system fonts.
+    await row.evaluate(el => {
+      const children = [...el.querySelectorAll('button')];
+      const width = children.reduce((sum, child) => sum + child.getBoundingClientRect().width, 0);
+      el.style.width = Math.ceil(width + 24) + 'px';
+    });
+    await page.waitForFunction(() => {
+      const row = document.getElementById('row');
+      return row.scrollWidth <= row.clientWidth;
+    });
+    await clone.click({ trial: true });
+    assert.equal((await clone.boundingBox()).width, initial.width);
+    await row.evaluate(el => { el.style.width = '640px'; });
+    await checkPlacement(pane);
+
+    // GitHub can change the URL before replacing the previous toolbar.
+    for (const suffix of ['/blob/main/README.md', '/issues']) {
+      await page.evaluate(path => history.pushState({}, '', path), '/example/alpha' + suffix);
+      await host.waitFor({ state: 'detached' });
+      await page.evaluate(() => history.pushState({}, '', '/example/alpha/tree/main'));
+      await checkPlacement(pane);
+    }
   });
 });

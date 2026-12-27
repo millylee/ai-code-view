@@ -27,14 +27,18 @@ function getRepoPath() {
 const overviewPath = /^\/[^/]+\/[^/]+(?:\/tree\/.+)?\/?$/;
 
 function findCodeButton() {
+  // Signed-in repositories can render the split pane without either legacy wrapper.
+  const legacyRoot = 'react-app[app-name="code-view"], #repo-content-pjax-container';
   const buttons = document.querySelectorAll<HTMLButtonElement>(
-    ':is(react-app[app-name="code-view"], #repo-content-pjax-container) button[data-variant="primary"][aria-haspopup]:not([aria-haspopup="false"])',
+    `:is(#repos-split-pane-content, ${legacyRoot}) button[data-variant="primary"][aria-haspopup]:not([aria-haspopup="false"])`,
   );
+  let fallback: HTMLButtonElement | null = null;
   for (const button of buttons) {
-    if ((button.querySelector(".octicon-code") || button.textContent?.trim() === "Code") &&
-        button.getClientRects().length) return button;
+    if (!button.getClientRects().length) continue;
+    if (button.querySelector("svg.octicon-code")) return button;
+    if (button.textContent?.trim() === "Code" && button.closest(legacyRoot)) fallback ??= button;
   }
-  return null;
+  return fallback;
 }
 
 export default defineContentScript({

@@ -8,6 +8,8 @@
 
 从 [Chrome 应用商店](https://chromewebstore.google.com/detail/diemcoeopjkfebcjlppfabjncmjefelm) 或 [Microsoft Edge 加载项](https://microsoftedge.microsoft.com/addons/detail/kchlpiplbhflmfclcjgkdkcbnplmlojl) 安装。Firefox 桌面版可使用下方的源码构建步骤临时加载。
 
+安装或更新扩展后，请刷新已打开的 GitHub 标签页。1.0.3 修复了登录 GitHub 后部分仓库首页不显示阅读按钮的问题。
+
 - **显示位置**　仓库首页或分支根目录有绿色 Code 菜单时，阅读按钮紧跟在其右侧。工具栏空间不足时会收起为图标，空间仍不足时隐藏。按钮不会出现在 GitHub 全局导航中。
 - **快捷键**　在已识别的仓库页面可使用快捷键，包括没有 Code 菜单的文件页和 Issues 页。编辑文本时不会触发快捷键。
 - **打开目标**　默认在新标签页打开 GitHub.dev。菜单也支持 GitHub1s、Sourcegraph、ZRead 和 DeepWiki。扩展打开的是仓库，文件路径、分支和行号不会附加到目标网址。
