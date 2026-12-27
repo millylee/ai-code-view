@@ -66,7 +66,13 @@ async function capture(locale) {
     const dropdown = await menu.boundingBox();
     console.log(locale, rect, dropdown, clip);
     assert.ok(dropdown.y + dropdown.height < clip.y + clip.height);
-    await page.screenshot({ path: resolve(dir, '01-read.png'), clip, animations: 'disabled' });
+    // Hide only the author links and avatar for this screenshot, preserving their layout.
+    const author = '[data-testid="latest-commit"] [data-testid="author-avatar"]';
+    await page.locator(author).waitFor({ state: 'visible' });
+    await page.screenshot({
+      path: resolve(dir, '01-read.png'), clip, animations: 'disabled',
+      style: author + ' { opacity: 0 !important; }',
+    });
   } finally {
     await context.close();
   }
