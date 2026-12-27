@@ -2,95 +2,99 @@ import "./style.css";
 import ReactDOM from "react-dom/client";
 import { App } from "./App";
 
+// During a Turbo visit the URL and repository metadata can change in either order.
+// Never infer a repository from two URL segments alone (e.g. /settings/profile).
+function getRepoPath() {
+  const [, owner, repo] = location.pathname.split("/");
+  if (!owner || !repo) return;
+
+  const path = `${owner}/${repo}`;
+  const metadata = document.head.querySelector<HTMLMetaElement>(
+    'meta[name="octolytics-dimension-repository_nwo"]',
+  );
+  if (metadata?.content.toLowerCase() === path.toLowerCase()) return path;
+
+  const links = document.querySelectorAll<HTMLAnchorElement>(
+    'a[data-tab-item="code"], a#code-view-repo-link, a[data-testid="repo-name-link"]',
+  );
+  for (const link of links) {
+    if (link.origin === location.origin && link.pathname.toLowerCase() === `/${path.toLowerCase()}`) return path;
+  }
+}
+
+function findAnchor() {
+  return (
+    document.querySelector('[data-testid="top-nav-right"]') ??
+    document.querySelector(".AppHeader-globalBar-end .AppHeader-search") ??
+    document.querySelector('[data-testid="repo-header-actions"]') ??
+    document.getElementById("repository-details-container")
+  );
+}
+
 export default defineContentScript({
-  matches: ["*://*.github.com/*"],
+  matches: ["https://github.com/*"],
   cssInjectionMode: "ui",
 
   async main(ctx) {
-    let currentUi: any = null;
+    let anchor: Element | null = null;
+    let repoPath: string | undefined;
 
-    const mountUi = async () => {
-      const repoPath = extractGitHubRepoPath();
-      if (!repoPath) {
-        console.log(i18n.t('content.log.repo_path_not_found'));
-        return;
+    // Create one host for the lifetime of the document, even across SPA visits.
+    const ui = await createShadowRootUi(ctx, {
+      name: "ai-code-view",
+      position: "inline",
+      inheritStyles: true, // style.css resets :host and controls its flex sizing.
+      anchor: () => anchor,
+      append: "before",
+      onMount: (container) => ReactDOM.createRoot(container),
+      onRemove: (root) => root?.unmount(),
+    });
+    if (ctx.isInvalid) return;
+    ui.shadowHost.setAttribute("data-turbo-temporary", "");
+
+    let pathname: string;
+    const sync = () => {
+      pathname = location.pathname;
+      const nextRepo = getRepoPath();
+      const nextAnchor = nextRepo ? findAnchor() : null;
+      if (nextRepo === repoPath && nextAnchor === anchor && ui.shadowHost.isConnected) return;
+
+      if (ui.mounted) ui.remove();
+      anchor = nextAnchor;
+      repoPath = nextRepo;
+      if (anchor && repoPath) {
+        ui.mount();
+        ui.mounted?.render(<App repoPath={repoPath} />);
       }
-
-      // If UI already exists, unmount it first
-      if (currentUi) {
-        currentUi.remove();
-        currentUi = null;
-      }
-
-      const anchor = document.querySelector('.AppHeader-globalBar-end .AppHeader-search') as HTMLElement || document.querySelector('#repository-details-container') as HTMLElement;
-      if (!anchor) {
-        console.log(i18n.t('content.log.anchor_not_found'));
-        return;
-      }
-
-      currentUi = await createShadowRootUi(ctx, {
-        name: "ai-code-view",
-        position: "inline",
-        anchor,
-        append: "before",
-        onMount: (container) => {
-          const buttonContainer = anchor.parentElement as HTMLElement;
-          if (buttonContainer) {
-            buttonContainer.style.display = 'flex';
-            buttonContainer.style.alignItems = 'center';
-            buttonContainer.style.gap = '8px';
-          }
-
-          const root = ReactDOM.createRoot(container);
-          root.render(<App repoPath={repoPath} />);
-          return root;
-        },
-      });
-
-      currentUi.mount();
     };
 
-    // Initial mount
-    await mountUi();
-
-    // Listen for route changes
-    ctx.addEventListener(window, 'wxt:locationchange', async ({ newUrl }) => {
-      console.log(i18n.t('content.log.route_change'), newUrl);
-      // Delay a bit to wait for DOM updates
-      setTimeout(mountUi, 100);
+    // GitHub may hydrate or replace the header without changing the URL.
+    // Avoid rescanning the document for unrelated mutations on a mounted page.
+    let frame = 0;
+    const observer = new MutationObserver(() => {
+      if (frame) return;
+      if (pathname === location.pathname) {
+        if (anchor?.isConnected && ui.shadowHost.isConnected) return;
+        // A dashboard or user profile cannot become a repository without navigation.
+        if (!/^\/[^/]+\/[^/]+/.test(pathname)) return;
+      }
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        sync();
+      });
     });
+    observer.observe(document, { childList: true, subtree: true, attributeFilter: ["content", "href"] });
+    ctx.onInvalidated(() => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    });
+
+    if ("navigation" in window && window.navigation instanceof EventTarget) {
+      ctx.addEventListener(window.navigation, "currententrychange", sync);
+    } else {
+      ctx.addEventListener(window, "wxt:locationchange", sync);
+    }
+    ctx.addEventListener(document, "turbo:render", sync);
+    sync();
   },
 });
-
-/**
- * Extract repository path from current GitHub URL
- */
-function extractGitHubRepoPath(): string | null {
-  try {
-    const pathname = window.location.pathname.replace(/^\//, "");
-    const pathParts = pathname.split("/");
-
-    if (pathParts.length < 2) return null;
-
-    const owner = pathParts[0];
-    const repo = pathParts[1];
-
-    if (!owner || !repo) return null;
-
-    // Exclude special paths
-    const excludedPaths = [
-      "orgs",
-      "users",
-      "topics",
-      "collections",
-      "explore",
-      "settings",
-    ];
-    if (excludedPaths.includes(owner)) return null;
-
-    return `${owner}/${repo}`;
-  } catch (error) {
-    console.error(i18n.t('content.log.repo_path_extraction_failed'), error);
-    return null;
-  }
-}

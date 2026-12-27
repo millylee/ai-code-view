@@ -1,135 +1,84 @@
-import { useState, useRef, useEffect } from "react";
-import { ConfigManager, ServiceSite, ExtensionSettings } from "../../utils/config";
+import { useState, useRef, useEffect, useMemo } from "react";
+import { ConfigManager, ExtensionConfig, ServiceSite, STORAGE_KEYS } from "../../utils/config";
 
 interface AppProps {
   repoPath: string;
 }
 
+function openSite(site: ServiceSite, repoPath: string, newTab: boolean) {
+  const url = ConfigManager.generateSiteUrl(site, repoPath);
+  if (newTab) {
+    window.open(url, "_blank", "noopener,noreferrer");
+  } else {
+    window.location.assign(url);
+  }
+}
+
 export function App({ repoPath }: AppProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const [sites, setSites] = useState<{ source: ServiceSite[]; ai: ServiceSite[] }>({
-    source: [],
-    ai: []
-  });
-  const [settings, setSettings] = useState<ExtensionSettings | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const timeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const [config, setConfig] = useState<ExtensionConfig | null>(null);
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Load site configuration and settings
   useEffect(() => {
-    const loadConfig = async () => {
-      try {
-        setIsLoading(true);
-        const [categorizedSites, userSettings] = await Promise.all([
-          ConfigManager.getSitesByCategory(),
-          ConfigManager.getSettings()
-        ]);
-        setSites(categorizedSites);
-        setSettings(userSettings);
-      } catch (error) {
-        console.error(i18n.t('content.app.loading_config_failed'), error);
-        // Use default configuration
-        const defaultSites = ConfigManager.getDefaultSites();
-        setSites({
-          source: defaultSites.filter(site => site.category === 'source' && site.enabled),
-          ai: defaultSites.filter(site => site.category === 'ai' && site.enabled)
-        });
-        // Set default settings
-        setSettings({
-          defaultSiteId: 'github_dev',
-          openInNewTab: true,
-          showOnHover: false,
-          enableShortcuts: true
-        });
-      } finally {
-        setIsLoading(false);
-      }
+    let revision = 0;
+    const load = async () => {
+      const current = ++revision;
+      const updated = await ConfigManager.getConfig();
+      if (current === revision) setConfig(updated);
     };
-
-    loadConfig();
+    const onChange = (changes: Record<string, unknown>, area: string) => {
+      if (area === 'sync' && STORAGE_KEYS.CONFIG in changes) void load();
+    };
+    browser.storage.onChanged.addListener(onChange);
+    void load();
+    return () => {
+      revision++;
+      browser.storage.onChanged.removeListener(onChange);
+    };
   }, []);
 
-  // Set up shortcut listener
+  const settings = config?.settings;
+  const sites = useMemo(() => {
+    const enabled = (config?.sites ?? []).filter(site => site.enabled).sort((a, b) => a.order - b.order);
+    return {
+      source: enabled.filter(site => site.category === 'source'),
+      ai: enabled.filter(site => site.category === 'ai'),
+    };
+  }, [config]);
+
   useEffect(() => {
-    if (!settings?.enableShortcuts) {
-      console.log(i18n.t('content.app.shortcuts_disabled'));
-      return;
-    }
-
-    console.log(i18n.t('content.app.shortcuts_enabled'));
-
-    const handleKeydown = async (event: KeyboardEvent) => {
-      // Ignore keypresses in input fields
-      const target = event.target as HTMLElement;
-      if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) {
-        return;
+    if (!settings?.enableShortcuts) return;
+    const shortcuts = new Map<string, ServiceSite>();
+    for (const site of [...sites.source, ...sites.ai]) {
+      if (site.shortcuts?.enabled) {
+        shortcuts.set(ConfigManager.formatShortcutString(site.shortcuts), site);
       }
+    }
+    const handleKeydown = (event: KeyboardEvent) => {
+      if (!event.isTrusted || event.isComposing || event.repeat || event.defaultPrevented) return;
+      const target = event.composedPath()[0];
+      if (target instanceof HTMLElement &&
+          (target.isContentEditable || target.closest('input, textarea, select, [role="textbox"]'))) return;
 
-      // Build current key combination
       const modifiers: string[] = [];
       if (event.ctrlKey) modifiers.push('ctrl');
       if (event.altKey) modifiers.push('alt');
       if (event.shiftKey) modifiers.push('shift');
       if (event.metaKey) modifiers.push('meta');
+      if (!modifiers.length) return;
 
-      // Get main key
-      let key = event.key.toLowerCase();
-      if (key.startsWith('f') && key.length > 1) {
-        // F1-F12 function keys
-        key = key.toUpperCase();
-      }
-
-      // Only handle combinations with modifier keys
-      if (modifiers.length === 0) {
-        return;
-      }
-
-      // Build shortcut string
-      const shortcutStr = ConfigManager.formatShortcutString({
-        key,
-        modifiers,
-        enabled: true
-      });
-
-      console.log(i18n.t('content.app.key_detected'), shortcutStr);
-
-      // Get shortcut mapping
-      try {
-        const shortcutMapping = await ConfigManager.getShortcutMapping();
-        console.log(i18n.t('content.app.shortcut_mapping'), shortcutMapping);
-        
-        const targetSite = shortcutMapping[shortcutStr];
-
-        if (targetSite) {
-          console.log(i18n.t('content.app.site_matched'), targetSite.name);
-          
-          event.preventDefault();
-          event.stopPropagation();
-
-          const url = ConfigManager.generateSiteUrl(targetSite, repoPath);
-          console.log(i18n.t('content.app.opening_url'), url);
-          
-          // Decide opening method based on settings
-          if (settings.openInNewTab) {
-            window.open(url, "_blank", "noopener,noreferrer");
-          } else {
-            window.location.href = url;
-          }
-        } else {
-          console.log(i18n.t('content.app.no_matching_site'));
-        }
-      } catch (error) {
-        console.error(i18n.t('content.app.shortcut_processing_failed'), error);
-      }
+      // Shift+1 reports "!" on US keyboards. Match the configured digit instead.
+      const key = /^Digit[0-9]$/.test(event.code) ? event.code.slice(-1)
+        : /^F\d+$/.test(event.key) ? event.key : event.key.toLowerCase();
+      const site = shortcuts.get(ConfigManager.formatShortcutString({ key, modifiers, enabled: true }));
+      if (!site) return;
+      event.preventDefault();
+      event.stopPropagation();
+      openSite(site, repoPath, settings.openInNewTab);
     };
-
-    document.addEventListener('keydown', handleKeydown, true); // Use capture mode
-
-    return () => {
-      document.removeEventListener('keydown', handleKeydown, true);
-      console.log(i18n.t('content.app.shortcuts_removed'));
-    };
-  }, [settings, repoPath]);
+    document.addEventListener('keydown', handleKeydown, true);
+    return () => document.removeEventListener('keydown', handleKeydown, true);
+  }, [settings, sites, repoPath]);
 
   const handleMouseEnter = () => {
     if (timeoutRef.current) {
@@ -155,59 +104,12 @@ export function App({ repoPath }: AppProps) {
 
   const handleSiteClick = (site: ServiceSite, e: React.MouseEvent) => {
     e.stopPropagation();
-    const url = ConfigManager.generateSiteUrl(site, repoPath);
-    
-    // Decide opening method based on user settings
-    if (settings?.openInNewTab) {
-      // Open in new tab
-      window.open(url, "_blank", "noopener,noreferrer");
-    } else {
-      // Open in current tab
-      window.location.href = url;
-    }
-    
+    if (!settings || !e.isTrusted) return;
+    openSite(site, repoPath, settings.openInNewTab);
     setIsOpen(false);
   };
 
-  const handleDefaultSiteClick = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    
-    if (!settings) return;
-    
-    // Find default site (only search in enabled sites)
-    const allSites = [...sites.source, ...sites.ai];
-    const defaultSite = allSites.find(site => site.id === settings.defaultSiteId);
-    
-    if (defaultSite) {
-      const url = ConfigManager.generateSiteUrl(defaultSite, repoPath);
-      
-      // Decide opening method based on user settings
-      if (settings.openInNewTab) {
-        window.open(url, "_blank", "noopener,noreferrer");
-      } else {
-        window.location.href = url;
-      }
-    } else {
-      // If default site not found or disabled, use first available site
-      const firstAvailableSite = allSites[0];
-      if (firstAvailableSite) {
-        const url = ConfigManager.generateSiteUrl(firstAvailableSite, repoPath);
-        if (settings.openInNewTab) {
-          window.open(url, "_blank", "noopener,noreferrer");
-        } else {
-          window.location.href = url;
-        }
-        console.warn(i18n.t('content.app.default_site_unavailable'), firstAvailableSite.name);
-      } else {
-        console.warn(i18n.t('content.app.no_available_sites'));
-      }
-    }
-    
-    setIsOpen(false);
-  };
-
-  // If loading configuration, show loading state
-  if (isLoading || !settings) {
+  if (!settings) {
     return (
       <div className="read-button-container">
         <button className="read-button" disabled>
@@ -220,15 +122,9 @@ export function App({ repoPath }: AppProps) {
     );
   }
 
-  // If no available sites, don't show button
-  const totalSites = sites.source.length + sites.ai.length;
-  if (totalSites === 0) {
-    return null;
-  }
-
-  // Get default site information for display
   const allSites = [...sites.source, ...sites.ai];
-  const defaultSite = settings ? allSites.find(site => site.id === settings.defaultSiteId) : null;
+  const defaultSite = allSites.find(site => site.id === settings.defaultSiteId) ?? allSites[0];
+  if (!defaultSite) return null;
 
   return (
     <div
@@ -236,10 +132,11 @@ export function App({ repoPath }: AppProps) {
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
     >
-      <button 
+      <button
         className="read-button"
-        onClick={handleDefaultSiteClick}
-        title={defaultSite ? i18n.t('content.app.click_to_jump', [defaultSite.name]) : i18n.t('content.app.click_to_read')}
+        type="button"
+        onClick={(e) => handleSiteClick(defaultSite, e)}
+        title={i18n.t('content.app.click_to_jump', [defaultSite.name])}
       >
         <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor">
           <path d="M8 16A8 8 0 1 1 8 0a8 8 0 0 1 0 16ZM6.5 5.5a.5.5 0 0 0-1 0v5a.5.5 0 0 0 .5.5h3a.5.5 0 0 0 0-1H6.5V5.5Z" />

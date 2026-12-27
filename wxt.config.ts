@@ -10,19 +10,9 @@ export default defineConfig({
     name: '__MSG_extension_name__',
     description: '__MSG_extension_description__',
     default_locale: 'en',
-    permissions: [
-      'storage',
-      'activeTab',
-      'scripting',
-      'tabs'
-    ],
-    host_permissions: ['*://*.github.com/*'],
+    permissions: ['storage'],
     action: {
       default_title: '__MSG_extension_name__',
-    },
-    options_ui: {
-      page: 'options.html',
-      open_in_tab: true
     },
   },
   webExt: {

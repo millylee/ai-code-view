@@ -373,7 +373,7 @@ export class ConfigManager {
    * Format shortcut as string
    */
   static formatShortcutString(shortcut: ShortcutKey): string {
-    const modifiers = shortcut.modifiers.sort();
+    const modifiers = [...shortcut.modifiers].sort();
     return [...modifiers, shortcut.key].join('+');
   }
 

@@ -323,9 +323,14 @@ export function ConfigPage({ activeTab, onTabChange }: ConfigPageProps) {
               <Switch
                 id="enable-shortcuts"
                 checked={settings.enableShortcuts}
-                onCheckedChange={(checked) => 
-                  setSettings(prev => ({ ...prev, enableShortcuts: checked }))
-                }
+                onCheckedChange={async (checked) => {
+                  try {
+                    await ConfigManager.updateSetting('enableShortcuts', checked);
+                    setSettings(prev => ({ ...prev, enableShortcuts: checked }));
+                  } catch {
+                    toast({ title: i18n.t('config.save_failed'), variant: 'destructive' });
+                  }
+                }}
               />
             </div>
           </CardContent>
@@ -416,6 +421,7 @@ export function ConfigPage({ activeTab, onTabChange }: ConfigPageProps) {
   }
 
   if (activeTab === 'about') {
+    const manifest = browser.runtime.getManifest();
     return (
       <div className="space-y-6">
         <div>
@@ -437,7 +443,7 @@ export function ConfigPage({ activeTab, onTabChange }: ConfigPageProps) {
             <div className="grid grid-cols-2 gap-4 text-sm">
               <div>
                 <Label>{i18n.t('config.about.version')}</Label>
-                <p className="text-muted-foreground">1.0.0</p>
+                <p className="text-muted-foreground">{manifest.version}</p>
               </div>
               <div>
                 <Label>{i18n.t('config.about.type')}</Label>
@@ -445,11 +451,11 @@ export function ConfigPage({ activeTab, onTabChange }: ConfigPageProps) {
               </div>
               <div>
                 <Label>{i18n.t('config.about.manifest')}</Label>
-                <p className="text-muted-foreground">V3</p>
+                <p className="text-muted-foreground">V{manifest.manifest_version}</p>
               </div>
               <div>
                 <Label>{i18n.t('config.about.permissions')}</Label>
-                <p className="text-muted-foreground">activeTab, storage</p>
+                <p className="text-muted-foreground">{manifest.permissions?.join(', ')}</p>
               </div>
             </div>
             
