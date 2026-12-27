@@ -1,6 +1,6 @@
 extension:
   name: 爱码视
-  description: 爱码视能够帮助你快速理解代码
+  description: 在 GitHub 的 Code 按钮旁点击「阅读」，用你选择的在线编辑器、代码搜索工具或 AI 文档平台打开当前仓库。
 
 options_title: 扩展设置
 
@@ -16,7 +16,7 @@ options:
     description: 配置默认的跳转行为和目标平台
   sites:
     name: 站点管理
-    description: 管理代码查看平台，支持启用/禁用和自定义站点
+    description: 选择「阅读」菜单中显示的站点
   shortcuts:
     name: 快捷键
     description: 为不同的代码查看平台设置键盘快捷键
@@ -28,7 +28,7 @@ content:
   app:
     loading: "加载中..."
     read: "阅读"
-    click_to_jump: "点击跳转到 $1，悬停查看更多选项"
+    click_to_jump: "在 $1 打开此仓库。目标网站将收到仓库所有者和名称。"
     ai_analysis: "🤖 AI 分析"
     source_reading: "📖 源码阅读"
     default_indicator: "（默认）"
@@ -55,7 +55,6 @@ config:
   delete_failed: "删除失败"
   feature_in_development: "功能开发中"
   edit_feature_coming: "编辑功能即将开放"
-  add_feature_coming: "添加站点功能即将开放"
   
   general:
     title: "基本设置"
@@ -71,7 +70,7 @@ config:
     
   sites:
     title: "站点管理"
-    description: "管理代码查看平台，支持启用/禁用和自定义站点"
+    description: "选择「阅读」菜单中显示的站点"
     available_sites: "可用站点"
     available_sites_desc: "管理所有可用的代码查看平台，点击眼睛图标启用/禁用站点"
     built_in: "内置"
@@ -81,12 +80,9 @@ config:
     disable_site: "禁用站点"
     edit_site: "编辑站点"
     delete_site: "删除站点"
-    add_custom_site: "添加自定义站点"
-    max_sites_desc: "最多可添加 20 个自定义站点"
     statistics: "统计信息"
     total_sites: "总站点数"
     enabled_sites: "已启用"
-    custom_sites: "自定义站点"
     
   shortcuts:
     title: "快捷键设置"
@@ -94,7 +90,7 @@ config:
     global_settings: "全局设置"
     global_settings_desc: "控制快捷键功能的总开关"
     enable_shortcuts: "启用快捷键"
-    enable_shortcuts_desc: "启用后，可在 GitHub 页面使用快捷键快速跳转"
+    enable_shortcuts_desc: "启用后，可使用快捷键在所选站点打开当前 GitHub 仓库"
     site_shortcuts: "站点快捷键"
     site_shortcuts_desc: "为每个站点设置独立的快捷键组合"
     disabled_site: "已禁用"
@@ -112,11 +108,11 @@ config:
     extension_desc: "快速跳转到不同的代码查看平台"
     version: "版本"
     type: "类型"
-    chrome_extension: "Chrome扩展"
+    browser_extension: "浏览器扩展"
     manifest: "Manifest"
     permissions: "权限"
     supported_platforms: "支持的平台"
-    extension_info: "此扩展帮助开发者快速在不同的代码查看平台之间切换，提高代码浏览和分析的效率。"
+    extension_info: "点击「阅读」、选择站点或使用快捷键时，目标网站将收到仓库所有者和名称。打开私有仓库前，请确认可以向该网站分享这些信息。"
 
 shortcut:
   invalid_shortcut: "快捷键无效"

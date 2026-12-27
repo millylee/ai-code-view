@@ -1,6 +1,6 @@
 extension:
   name: AI Code View
-  description: AI Code View helps you quickly understand code
+  description: Use Read next to Code on GitHub to open the current repository in your preferred editor, code search tool, or AI wiki.
 
 options_title: Extension Settings
 
@@ -16,7 +16,7 @@ options:
     description: Configure default jump behavior and target platform
   sites:
     name: Sites Management
-    description: Manage code viewing platforms, support enable/disable and custom sites
+    description: Choose which sites appear in the Read menu
   shortcuts:
     name: Shortcuts
     description: Configure shortcuts for different code viewing platforms
@@ -28,7 +28,7 @@ content:
   app:
     loading: "Loading..."
     read: "Read"
-    click_to_jump: "Click to jump to $1, hover to see more options"
+    click_to_jump: "Open this repository in $1. The site will receive the repository owner and name."
     ai_analysis: "🤖 AI Analysis"
     source_reading: "📖 Source Reading"
     default_indicator: " (Default)"
@@ -55,7 +55,6 @@ config:
   delete_failed: "Delete failed"
   feature_in_development: "Feature in development"
   edit_feature_coming: "Edit feature coming soon"
-  add_feature_coming: "Add site feature coming soon"
   
   general:
     title: "General Settings"
@@ -65,13 +64,13 @@ config:
     open_method_title: "Open Method"
     open_method_desc: "Configure link opening behavior"
     new_tab_label: "Open in new tab"
-    new_tab_desc: "When enabled, clicking site links will open in a new tab; when disabled, will open in current tab"
+    new_tab_desc: "Turn this off to open sites in the current tab."
     save_settings: "Save Settings"
     reset_default: "Reset to Default"
     
   sites:
     title: "Sites Management"
-    description: "Manage code viewing platforms, support enable/disable and custom sites"
+    description: "Choose which sites appear in the Read menu"
     available_sites: "Available Sites"
     available_sites_desc: "Manage all available code viewing platforms, click the eye icon to enable/disable sites"
     built_in: "Built-in"
@@ -81,12 +80,9 @@ config:
     disable_site: "Disable site"
     edit_site: "Edit site"
     delete_site: "Delete site"
-    add_custom_site: "Add Custom Site"
-    max_sites_desc: "Maximum 20 custom sites can be added"
     statistics: "Statistics"
     total_sites: "Total Sites"
     enabled_sites: "Enabled"
-    custom_sites: "Custom Sites"
     
   shortcuts:
     title: "Shortcuts Settings"
@@ -94,7 +90,7 @@ config:
     global_settings: "Global Settings"
     global_settings_desc: "Master switch for shortcut functionality"
     enable_shortcuts: "Enable Shortcuts"
-    enable_shortcuts_desc: "When enabled, you can use shortcuts to quickly jump on GitHub pages"
+    enable_shortcuts_desc: "Use shortcuts to open GitHub repositories in the selected sites"
     site_shortcuts: "Site Shortcuts"
     site_shortcuts_desc: "Set independent shortcut combinations for each site"
     disabled_site: "Disabled"
@@ -112,11 +108,11 @@ config:
     extension_desc: "Quick jump to different code viewing platforms"
     version: "Version"
     type: "Type"
-    chrome_extension: "Chrome Extension"
+    browser_extension: "Browser extension"
     manifest: "Manifest"
     permissions: "Permissions"
     supported_platforms: "Supported Platforms"
-    extension_info: "This extension helps developers quickly switch between different code viewing platforms, improving the efficiency of code browsing and analysis."
+    extension_info: "When you click Read, choose a site, or use a shortcut, the selected site receives the repository owner and name. Check before sharing private repository details."
 
 shortcut:
   invalid_shortcut: "Invalid shortcut"

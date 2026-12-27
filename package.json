@@ -2,17 +2,20 @@
   "name": "ai-code-view",
   "description": "manifest.json description",
   "private": true,
-  "version": "1.0.1",
+  "version": "1.0.2",
   "type": "module",
   "scripts": {
     "dev": "wxt",
     "dev:firefox": "wxt -b firefox",
     "build": "wxt build",
+    "build:edge": "wxt build -b edge",
     "build:firefox": "wxt build -b firefox",
     "zip": "wxt zip",
+    "zip:edge": "wxt zip -b edge",
+    "zip:all": "pnpm zip && pnpm zip:edge && pnpm zip:firefox",
     "zip:firefox": "wxt zip -b firefox",
     "compile": "tsc --noEmit",
-    "test": "pnpm build && node --test tests/extension.test.mjs",
+    "test": "pnpm build && pnpm build:edge && pnpm build:firefox && node --test tests/extension.test.mjs",
     "postinstall": "wxt prepare"
   },
   "dependencies": {

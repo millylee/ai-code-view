@@ -6,7 +6,7 @@ import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/components/ui/use-toast';
-import { ExternalLink, Github, Search, FileText, Settings, Keyboard, Plus, Trash2, Edit, Eye, EyeOff, CheckCircle, XCircle } from 'lucide-react';
+import { ExternalLink, Github, Search, FileText, Settings, Keyboard, Trash2, Edit, Eye, EyeOff, CheckCircle, XCircle } from 'lucide-react';
 import logoImage from '@/assets/logo.png';
 import { ConfigManager, ServiceSite, ExtensionSettings } from '@/utils/config';
 import { ShortcutEditor } from './ShortcutEditor';
@@ -234,27 +234,6 @@ export function ConfigPage({ activeTab, onTabChange }: ConfigPageProps) {
                 </div>
               </div>
             ))}
-            
-            {/* Add custom site button */}
-            <div className="border-2 border-dashed border-muted-foreground/25 rounded-lg p-6 text-center">
-              <Button
-                variant="outline"
-                onClick={() => {
-                  // TODO: Implement add site functionality
-                  toast({
-                    title: i18n.t('config.feature_in_development'),
-                    description: i18n.t('config.add_feature_coming'),
-                  });
-                }}
-                className="flex items-center gap-2"
-              >
-                <Plus className="w-4 h-4" />
-                {i18n.t('config.sites.add_custom_site')}
-              </Button>
-              <p className="text-sm text-muted-foreground mt-2">
-                {i18n.t('config.sites.max_sites_desc')}
-              </p>
-            </div>
           </CardContent>
         </Card>
         
@@ -264,7 +243,7 @@ export function ConfigPage({ activeTab, onTabChange }: ConfigPageProps) {
             <CardTitle>{i18n.t('config.sites.statistics')}</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-3 gap-4 text-center">
+            <div className="grid grid-cols-2 gap-4 text-center">
               <div>
                 <div className="text-2xl font-bold">{sites.length}</div>
                 <p className="text-sm text-muted-foreground">{i18n.t('config.sites.total_sites')}</p>
@@ -272,10 +251,6 @@ export function ConfigPage({ activeTab, onTabChange }: ConfigPageProps) {
               <div>
                 <div className="text-2xl font-bold">{sites.filter(s => s.enabled).length}</div>
                 <p className="text-sm text-muted-foreground">{i18n.t('config.sites.enabled_sites')}</p>
-              </div>
-              <div>
-                <div className="text-2xl font-bold">{sites.filter(s => !s.isBuiltIn).length}</div>
-                <p className="text-sm text-muted-foreground">{i18n.t('config.sites.custom_sites')}</p>
               </div>
             </div>
           </CardContent>
@@ -447,7 +422,7 @@ export function ConfigPage({ activeTab, onTabChange }: ConfigPageProps) {
               </div>
               <div>
                 <Label>{i18n.t('config.about.type')}</Label>
-                <p className="text-muted-foreground">{i18n.t('config.about.chrome_extension')}</p>
+                <p className="text-muted-foreground">{i18n.t('config.about.browser_extension')}</p>
               </div>
               <div>
                 <Label>{i18n.t('config.about.manifest')}</Label>
