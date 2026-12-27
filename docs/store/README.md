@@ -4,11 +4,12 @@
 
 ## Microsoft Edge Add-ons
 
+此次上传后，Partner Center 从扩展包识别出 `zh_CN` 和 `en`。语言条目以后台实际显示为准。若旧版的 `en_US` 已并入 `en`，只需填写一次英文资料。若仍单独列出 English (United States)，可复用同一份英文文案和截图。
+
 | Partner Center 语言 | 详细描述 | 截图目录 |
 | --- | --- | --- |
-| English | [英文](edge.en.txt) | `en/` |
-| English (United States) | [英文](edge.en.txt) | `en/` |
-| Chinese (China) | [简体中文](edge.zh-CN.txt) | `zh-CN/` |
+| English (`en`) | [英文](edge.en.txt) | `en/` |
+| Chinese (China) (`zh_CN`) | [简体中文](edge.zh-CN.txt) | `zh-CN/` |
 
 名称和短描述取自包中的本地化清单。详情使用带分组和项目符号的纯文本，每个语言版本分别填写。沿用原有条目的分类和支持信息。更新截图时按 01–04 顺序替换，避免保留按钮在全局搜索栏旁的旧图。
 
@@ -39,10 +40,10 @@ The content script runs only on https://github.com/* to identify repositories, a
 | 字段 | English (US) | 简体中文 |
 | --- | --- | --- |
 | Summary | Open a GitHub repository in your preferred editor, search tool or AI wiki from the Read menu next to Code. | 在 GitHub 仓库的 Code 按钮旁点「阅读」，一键打开网页编辑器、代码搜索工具或 AI 项目文档。 |
-| Description | [英文 HTML](firefox.en.html) | [中文 HTML](firefox.zh-CN.html) |
+| Description | [英文 Markdown](firefox.en.md) | [中文 Markdown](firefox.zh-CN.md) |
 | Privacy policy | [英文](privacy.en.txt) | [中文](privacy.zh-CN.txt) |
 
-描述源码只使用加粗与列表。AMO 共用一套截图，建议选择英文图，为每张图填写本地化说明。
+将对应语言的 Markdown 源文直接粘贴到 AMO 的 Description 字段，保留加粗标记、空行和以 `* ` 开头的列表。AMO 共用一套截图，建议选择英文图，为每张图填写本地化说明。
 
 | 顺序 | English (US) | 简体中文 |
 | --- | --- | --- |
@@ -66,12 +67,12 @@ For Firefox, the submission includes a separate source archive with build instru
 | 文件 | 用途 |
 | --- | --- |
 | `en/*.png`、`zh-CN/*.png` | 每语种 4 张 1280×800 截图。Edge 与 Chrome 分语言，Firefox 共用英文组。 |
-| `icon-128.png`、`icon-64.png` | Edge / Chrome 使用 128 像素图标，Firefox 使用 64 像素图标。 |
+| `icon-128.png` | Edge、Chrome 和 Firefox 均上传 128×128 图标。 |
 | `tile-440.png`、`tile-1400.png` | 440×280 与 1400×560 无文字宣传图，适用于 Edge 与 Chrome。 |
 | `preview.png` | 仅供核对，勿上传。 |
 
 ## 官方参考
 
 - [Edge 提交流程、权限及各语言字段](https://learn.microsoft.com/en-us/microsoft-edge/extensions/publish/publish-extension) · [开发者政策](https://learn.microsoft.com/en-us/legal/microsoft-edge/extensions/developer-policies)
-- [Firefox 摘要、HTML 详情和多语言截图说明](https://extensionworkshop.com/documentation/develop/create-an-appealing-listing/) · [数据披露政策](https://extensionworkshop.com/documentation/publish/add-on-policies/)
+- [Firefox 摘要与多语言截图说明](https://extensionworkshop.com/documentation/develop/create-an-appealing-listing/) · [数据披露政策](https://extensionworkshop.com/documentation/publish/add-on-policies/)
 - [Chrome Web Store 截图与宣传图](https://developer.chrome.com/docs/webstore/images)
