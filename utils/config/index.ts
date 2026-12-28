@@ -1,6 +1,6 @@
 import { ServiceSite, ExtensionConfig, CreateSiteInput, UpdateSiteInput, ExtensionSettings, ShortcutConflict, ShortcutKey } from './types';
 import { StorageManager } from './storage';
-import { DEFAULT_SITES, URL_TEMPLATE_REGEX, MAX_CUSTOM_SITES, MODIFIER_KEYS, SHORTCUT_KEYS } from './defaults';
+import { DEFAULT_SITES, URL_TEMPLATE_REGEX, REPO_PATH_PLACEHOLDER, MAX_CUSTOM_SITES, MODIFIER_KEYS, SHORTCUT_KEYS } from './defaults';
 
 /**
  * Configuration manager
@@ -207,7 +207,7 @@ export class ConfigManager {
    * Generate site URL based on repository path
    */
   static generateSiteUrl(site: ServiceSite, repoPath: string): string {
-    return site.urlTemplate.replace('{REPO_PATH}', repoPath);
+    return site.urlTemplate.replace(REPO_PATH_PLACEHOLDER, repoPath);
   }
 
   // ========== Settings Management ==========

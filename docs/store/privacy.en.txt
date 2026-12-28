@@ -1,7 +1,9 @@
 AI Code View runs on github.com. It reads the repository owner and name from the page to build links to the available tools.
 
-When you click Read, choose a menu item, or use a configured shortcut, the browser opens the selected site with the owner and repository name in the URL. The default site is GitHub.dev. Other built-in options are GitHub1s, Sourcegraph, ZRead, and DeepWiki. Simply viewing a repository or hovering over Read does not send those details to these sites through the extension.
+The browser opens the selected site only when you click Read, choose a menu item, or use a configured shortcut. The URL includes the owner and repository name. Simply viewing a repository or hovering over Read does not send those details to these sites through the extension. The default site is GitHub.dev. Other built-in options are GitHub1s, Sourcegraph, ZRead, DeepWiki, Google Code Wiki, GitDiagram, and GitHubTree.
 
 The destination receives a normal browser request. Its own privacy policy and your account permissions apply. Check that you are allowed to share the owner and repository name before opening a private repository. AI Code View does not upload source files or send your browsing activity to the extension developer. It contains no analytics or advertising trackers.
+
+Google Code Wiki covers select public repositories. If a public repository has no cached diagram, GitDiagram may read its source code, generate an architecture diagram automatically, and save it publicly.
 
 Site preferences, tab behavior, and keyboard shortcuts are saved in the browser’s extension storage. If you have enabled browser sync for extension settings, the browser may synchronize those settings through your account. The developer does not operate a sync server. You can change these settings from the extension icon. To stop using the extension, disable or remove it in your browser’s add-on manager.

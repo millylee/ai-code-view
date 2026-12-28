@@ -14,11 +14,12 @@ async function capture(locale) {
   const dir = resolve(out, locale);
   await mkdir(dir, { recursive: true });
   const lang = locale === 'en' ? 'en-US' : locale;
+  const clipSize = { width: 800, height: 500 };
   const context = await chromium.launchPersistentContext('', {
     ...launchOptions,
     locale: lang,
-    viewport: { width: 1280, height: 800 },
-    deviceScaleFactor: 2,
+    viewport: { width: 1160, height: 1050 },
+    deviceScaleFactor: 1280 / clipSize.width,
     args: ['--lang=' + lang, '--load-extension=' + extension, '--disable-extensions-except=' + extension],
   });
   try {
@@ -30,24 +31,30 @@ async function capture(locale) {
     await options.locator('nav button').first().waitFor();
     assert.equal(await options.locator('h1').innerText(), locale === 'en' ? 'AI Code View' : '爱码视');
     const cdp = await context.newCDPSession(options);
+    // Center the original sidebar and fixed-width settings column in the wider frame.
+    await options.addStyleTag({ content: 'body { max-width: 72rem; margin-inline: auto; }' });
     for (const [i, name] of screens.slice(1).entries()) {
-      // Fit each feature without cropping controls or including the following section.
-      const width = [1232, 1104, 1224][i];
-      await cdp.send('Emulation.setDeviceMetricsOverride', {
-        width, height: width * 5 / 8, deviceScaleFactor: 1280 / width, mobile: false,
-      });
       await options.locator('nav button').nth(i).click();
-      await options.getByText('GitHub1s', { exact: true }).first().waitFor();
+      const lastSite = options.getByText('GitHubTree', { exact: true });
+      await lastSite.waitFor();
       await options.mouse.move(0, 0);
       await options.evaluate(() => document.fonts.ready);
       await options.evaluate(() => Promise.all(document.getAnimations().map(a => a.finished)));
+      // Include all eight sites. General also shows its opening preference and save buttons.
+      const section = i === 0 ? options.getByRole('button').last() : options.locator('[data-slot="card"]').filter({ has: lastSite });
+      const bottom = await section.evaluate(el => el.getBoundingClientRect().bottom);
+      const height = Math.ceil((bottom + 12) / 5) * 5;
+      const width = height * 8 / 5;
+      await cdp.send('Emulation.setDeviceMetricsOverride', {
+        width, height, deviceScaleFactor: 1280 / width, mobile: false,
+      });
+      assert.ok(await section.evaluate(el => el.getBoundingClientRect().bottom <= innerHeight));
       const { data } = await cdp.send('Page.captureScreenshot', { format: 'png' });
       await writeFile(resolve(dir, name + '.png'), Buffer.from(data, 'base64'));
     }
 
     const page = context.pages()[0];
     await page.bringToFront();
-    await page.setViewportSize({ width: 904, height: 800 });
     const response = await page.goto(repository, { waitUntil: 'domcontentloaded', timeout: 45000 });
     assert.equal(response.status(), 200);
     await page.waitForLoadState('load', {timeout: 25000}).catch(() => {});
@@ -55,14 +62,19 @@ async function capture(locale) {
     await button.hover();
     const menu = page.locator('ai-code-view .read-dropdown.show');
     await menu.waitFor();
-    assert.equal(await menu.locator('.dropdown-item').count(), 5);
+    assert.equal(await menu.locator('.dropdown-item').count(), 8);
+    assert.ok(await menu.evaluate(el => el.scrollHeight <= el.clientHeight), 'all eight readers must fit in the screenshot');
     const code = await page.locator('button:has(.octicon-code) + ai-code-view').evaluate(el => {
       const r = el.previousElementSibling.getBoundingClientRect();
       return [r.right, r.y];
     });
     const rect = await button.boundingBox();
     assert.ok(rect.x >= code[0] && Math.abs(rect.y - code[1]) < 2);
-    const clip = { x: Math.round(rect.x + rect.width + 16 - 640), y: Math.round(rect.y - 17), width: 640, height: 400 };
+    const clip = {
+      x: Math.max(0, Math.round(rect.x + rect.width + 16 - clipSize.width)),
+      y: Math.max(0, Math.round(rect.y - 17)),
+      ...clipSize,
+    };
     const dropdown = await menu.boundingBox();
     console.log(locale, rect, dropdown, clip);
     assert.ok(dropdown.y + dropdown.height < clip.y + clip.height);

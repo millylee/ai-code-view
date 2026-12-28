@@ -153,6 +153,9 @@ sites:
     sourcegraph: "Powerful code search and navigation tool"
     zread: "Intelligent code documentation and analysis platform"
     deepwiki: "Intelligent code documentation and analysis platform"
+    codewiki: "AI docs for select public repositories."
+    gitdiagram: "May generate and publicly store diagrams for public repos."
+    githubtree: "Browse the repository’s directory tree and file details."
   
   errors:
     max_sites_exceeded: "Maximum $1 custom sites allowed"

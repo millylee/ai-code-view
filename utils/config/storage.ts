@@ -1,5 +1,9 @@
 import { ExtensionConfig, ServiceSite, ExtensionSettings } from './types';
-import { DEFAULT_CONFIG, STORAGE_KEYS } from './defaults';
+import { DEFAULT_CONFIG, NEW_READER_SITES, REPO_PATH_PLACEHOLDER, STORAGE_KEYS } from './defaults';
+
+function templateKey(site: ServiceSite): string {
+  return (site.urlTemplate ?? '').trim().replace(REPO_PATH_PLACEHOLDER, '{REPO_PATH}').replace(/\/+$/, '');
+}
 
 /**
  * Browser storage manager
@@ -34,13 +38,8 @@ export class StorageManager {
         throw new Error('Invalid configuration format');
       }
 
-      const configToSave = {
-        ...config,
-        version: DEFAULT_CONFIG.version
-      };
-
       await browser.storage.sync.set({
-        [STORAGE_KEYS.CONFIG]: configToSave
+        [STORAGE_KEYS.CONFIG]: this.migrateConfig(config)
       });
     } catch (error) {
       console.error('Failed to save configuration:', error);
@@ -124,15 +123,14 @@ export class StorageManager {
    */
   static async importConfig(configJson: string): Promise<ExtensionConfig> {
     try {
-      const importedConfig = JSON.parse(configJson);
+      const { exportDate, ...importedConfig } = JSON.parse(configJson);
       
       // Validate imported configuration
       if (!this.isValidConfig(importedConfig)) {
         throw new Error('Invalid imported configuration format');
       }
 
-      // Merge imported configuration with default configuration
-      const mergedConfig = this.mergeWithDefault(importedConfig);
+      const mergedConfig = this.migrateConfig(importedConfig);
       await this.saveConfig(mergedConfig);
       return mergedConfig;
     } catch (error) {
@@ -165,42 +163,31 @@ export class StorageManager {
    * Configuration migration
    */
   private static migrateConfig(config: ExtensionConfig): ExtensionConfig {
-    // If version doesn't match, perform migration logic
-    if (config.version !== DEFAULT_CONFIG.version) {
-      console.log(`Configuration migrated from ${config.version} to ${DEFAULT_CONFIG.version}`);
-      
-      // Migrate site configuration, ensure shortcuts have enabled field
-      const migratedSites = config.sites.map(site => ({
-        ...site,
-        shortcuts: site.shortcuts ? {
-          ...site.shortcuts,
-          enabled: site.shortcuts.enabled !== undefined ? site.shortcuts.enabled : true
-        } : site.shortcuts
-      }));
-      
-      return {
-        ...config,
-        sites: migratedSites,
-        version: DEFAULT_CONFIG.version
-      };
+    const version = DEFAULT_CONFIG.version;
+    if (typeof config.version === 'string' && config.version.localeCompare(version, 'en', { numeric: true }) > 0) {
+      return config;
     }
-    
-    return config;
-  }
 
-  /**
-   * Merge with default configuration
-   */
-  private static mergeWithDefault(config: Partial<ExtensionConfig>): ExtensionConfig {
-    const defaultConfig = this.getDefaultConfig();
-    
-    return {
-      version: DEFAULT_CONFIG.version,
-      sites: config.sites || defaultConfig.sites,
-      settings: {
-        ...defaultConfig.settings,
-        ...config.settings
+    // Releases through 1.0.3 shared the same schema. Check the saved sites
+    // themselves so repeated imports and sync updates cannot duplicate them.
+    const sites = config.sites.map(site => site.shortcuts && site.shortcuts.enabled === undefined
+      ? { ...site, shortcuts: { ...site.shortcuts, enabled: true } }
+      : site);
+    const enabled = sites.some(site => site.enabled);
+    let order = Math.max(0, ...sites.map(site => site.order ?? 0));
+    for (const reader of NEW_READER_SITES) {
+      const template = templateKey(reader);
+      if (sites.some(site => site.id === reader.id || templateKey(site) === template)) {
+        continue;
       }
+      sites.push({ ...reader, enabled, order: ++order });
+    }
+
+    return {
+      ...config,
+      version,
+      sites,
+      settings: { ...DEFAULT_CONFIG.settings, ...config.settings }
     };
   }
 }

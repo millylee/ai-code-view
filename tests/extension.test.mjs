@@ -44,6 +44,37 @@ const code = '<button data-variant="primary" aria-haspopup="true" aria-expanded=
 const toolbar = '<div id="toolbar" style="display:flex;justify-content:end;gap:8px">' +
   '<button aria-haspopup="true">Add file</button>' + code + '<span></span></div>';
 
+const configKey = 'ai-code-view-config';
+const additions = [
+  { id: 'codewiki', name: 'Google Code Wiki', category: 'ai', urlTemplate: 'https://codewiki.google/github.com/{REPO_PATH}' },
+  { id: 'gitdiagram', name: 'GitDiagram', category: 'ai', urlTemplate: 'https://gitdiagram.com/{REPO_PATH}' },
+  { id: 'githubtree', name: 'GitHubTree', category: 'source', urlTemplate: 'https://githubtree.mgks.dev/repo/{REPO_PATH}/' },
+];
+
+// Keep this fixture independent of current defaults. Extension 1.0.3 stored schema 1.0.0.
+function configured103() {
+  const sites = [
+    ['deepwiki', 'DeepWiki', 'ai', 'https://deepwiki.com/{REPO_PATH}', 'file-text', '7'],
+    ['sourcegraph', 'Sourcegraph', 'source', 'https://sourcegraph.com/github.com/{REPO_PATH}', 'search', '3'],
+    ['github_dev', 'GitHub.dev', 'source', 'https://github.dev/{REPO_PATH}/', 'github', '2'],
+    ['zread', 'ZRead', 'ai', 'https://zread.ai/{REPO_PATH}', 'external-link', '4'],
+    ['github1s', 'GitHub1s', 'source', 'https://github1s.com/{REPO_PATH}', 'github', '1'],
+  ].map(([id, name, category, urlTemplate, icon, key], i) => ({
+    id, name, category, urlTemplate, icon, description: 'sites.descriptions.' + id,
+    order: i + 1, isBuiltIn: true, enabled: id !== 'github_dev',
+    shortcuts: { key, modifiers: ['ctrl', 'shift'], enabled: id !== 'zread' },
+  }));
+  sites.push({
+    id: 'custom-team-1700000000000', name: 'Team', description: 'Team reader', category: 'source',
+    urlTemplate: 'https://reader.example/{repoPath}', icon: 'bookmark', order: 10, isBuiltIn: false, enabled: true,
+    shortcuts: { key: '6', modifiers: ['ctrl', 'shift'], enabled: true },
+  });
+  return {
+    version: '1.0.0', sites,
+    settings: { defaultSiteId: 'deepwiki', openInNewTab: true, showOnHover: true, enableShortcuts: true },
+  };
+}
+
 test('reading menu, navigation and settings in Chromium', async t => {
   const context = await chromium.launchPersistentContext('', {
     channel: 'chromium',
@@ -55,17 +86,35 @@ test('reading menu, navigation and settings in Chromium', async t => {
   const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
   const page = context.pages()[0];
   // No sign-in or network access. Exercise the actual built content script.
-  await context.route(/^https?:/, route => route.fulfill({
-    contentType: 'text/html',
-    body: '<html><head></head><body>' +
-      '<header><div data-testid="top-nav-right"></div><div class="AppHeader-globalBar-end">' +
-      '<span class="AppHeader-search"></span></div>' + code + '</header>' +
-      '<div id="repository-details-container"><div data-testid="repo-header-actions"></div></div>' +
-      '<input /><react-app app-name="code-view" style="display:block"></react-app></body></html>',
-  }));
+  const externalRequests = [];
+  const expectedRequests = [];
+  await context.route(/^https?:/, route => {
+    const request = route.request();
+    if (request.resourceType() !== 'document' || !['github.com', 'gist.github.com'].includes(new URL(request.url()).hostname)) {
+      externalRequests.push([request.resourceType(), request.url()]);
+    }
+    return route.fulfill({
+      contentType: 'text/html',
+      body: '<html><head></head><body>' +
+        '<header><div data-testid="top-nav-right"></div><div class="AppHeader-globalBar-end">' +
+        '<span class="AppHeader-search"></span></div>' + code + '</header>' +
+        '<div id="repository-details-container"><div data-testid="repo-header-actions"></div></div>' +
+        '<input /><react-app app-name="code-view" style="display:block"></react-app></body></html>',
+    });
+  });
   const host = page.locator('ai-code-view');
   const button = host.locator('.read-button:not([disabled])');
+  const items = host.locator('.dropdown-item');
+  const menuIds = () => items.evaluateAll(elements => elements.map(el => el.dataset.siteId));
+  const readConfig = () => worker.evaluate(async key => (await chrome.storage.sync.get(key))[key], configKey);
+  const seedConfig = config => worker.evaluate(([key, value]) => chrome.storage.sync.set({ [key]: value }), [configKey, config]);
+  async function openOptions() {
+    const [options] = await Promise.all([context.waitForEvent('page'), worker.evaluate(() => chrome.runtime.openOptionsPage())]);
+    return options;
+  }
+
   async function opens(action, url) {
+    expectedRequests.push(['document', url]);
     const [target] = await Promise.all([context.waitForEvent('page'), action()]);
     await target.waitForLoadState('domcontentloaded');
     assert.equal(target.url(), url);
@@ -95,8 +144,13 @@ test('reading menu, navigation and settings in Chromium', async t => {
     await app.evaluate((el, html) => el.insertAdjacentHTML('beforeend', html), toolbar);
     await checkPlacement();
     await button.hover();
-    const items = host.locator('.dropdown-item');
-    assert.equal(await items.count(), 5);
+    assert.deepEqual(await menuIds(), ['zread', 'deepwiki', 'codewiki', 'gitdiagram', 'github1s', 'github_dev', 'sourcegraph', 'githubtree']);
+    assert.deepEqual(externalRequests, []);
+    for (const { name, urlTemplate } of additions) {
+      await button.hover();
+      await opens(() => items.filter({ hasText: name }).click(), urlTemplate.replace('{REPO_PATH}', 'example/alpha'));
+    }
+    await button.hover();
     await opens(() => items.filter({ hasText: 'DeepWiki' }).click(), 'https://deepwiki.com/example/alpha');
     await opens(() => button.click(), 'https://github.dev/example/alpha/');
   });
@@ -128,13 +182,17 @@ test('reading menu, navigation and settings in Chromium', async t => {
   });
 
   await t.test('options save and update an already open GitHub tab', async () => {
-    const [options] = await Promise.all([context.waitForEvent('page'), worker.evaluate(() => chrome.runtime.openOptionsPage())]);
+    const options = await openOptions();
     await options.locator('nav button').last().click();
     await options.getByText(manifest.version, { exact: true }).waitFor();
     await options.getByText('storage', { exact: true }).waitFor();
+    for (const { name } of additions) await options.getByText(name, { exact: true }).waitFor();
     await options.locator('nav button').nth(2).click();
     await options.locator('#enable-shortcuts').click();
     await options.locator('#enable-shortcuts[aria-checked=false]').waitFor();
+    const { sites } = await readConfig();
+    assert.deepEqual(sites.filter(site => site.shortcuts?.enabled).map(site => site.id),
+      ['github1s', 'github_dev', 'sourcegraph', 'zread', 'deepwiki']);
     await options.reload();
     await options.locator('nav button').nth(2).click();
     await options.locator('#enable-shortcuts[aria-checked=false]').waitFor();
@@ -147,6 +205,7 @@ test('reading menu, navigation and settings in Chromium', async t => {
     await page.bringToFront();
     await page.locator('input').blur();
     await page.keyboard.press('Control+Shift+Digit1');
+    expectedRequests.push(['document', 'https://zread.ai/new/beta']);
     await button.click();
     await page.waitForURL('https://zread.ai/new/beta');
     assert.equal(context.pages().length, 1);
@@ -206,4 +265,87 @@ test('reading menu, navigation and settings in Chromium', async t => {
       await checkPlacement(pane);
     }
   });
+
+  async function loadRepository() {
+    await page.goto('https://github.com/example/alpha/tree/feature/demo?tab=readme#top');
+    await page.locator('header').evaluate(el => el.innerHTML = '<a data-tab-item="code" href="/example/alpha">Code</a>');
+    await app.evaluate((el, html) => el.innerHTML = html, toolbar);
+    await checkPlacement();
+  }
+
+  await t.test('upgrades a configured 1.0.3 profile and persists a disabled new site', async () => {
+    const legacy = configured103();
+    await seedConfig(legacy);
+    await loadRepository();
+    const expected = ['deepwiki', 'zread', 'codewiki', 'gitdiagram', 'sourcegraph', 'github1s', legacy.sites.at(-1).id, 'githubtree'];
+    assert.deepEqual(await menuIds(), expected);
+    await opens(() => button.click(), 'https://deepwiki.com/example/alpha');
+    await opens(() => page.keyboard.press('Control+Shift+Digit7'), 'https://deepwiki.com/example/alpha');
+    await opens(() => page.keyboard.press('Control+Shift+Digit6'), 'https://reader.example/example/alpha');
+
+    const options = await openOptions();
+    await options.locator('#deepwiki[aria-checked=true]').waitFor();
+    await options.locator('nav button').nth(1).click();
+    const toggle = options.getByRole('button', { name: /GitDiagram/ });
+    await toggle.waitFor();
+    assert.deepEqual(await readConfig(), legacy, 'reading a legacy profile should not write to sync');
+    await toggle.click();
+    await host.locator('[data-site-id="gitdiagram"]').waitFor({ state: 'detached' });
+    const saved = await readConfig();
+    assert.deepEqual(saved.settings, legacy.settings);
+    assert.deepEqual(saved.sites.slice(0, legacy.sites.length), legacy.sites);
+    const added = saved.sites.slice(legacy.sites.length);
+    assert.deepEqual(added.map(({ id, name, category, urlTemplate }) => ({ id, name, category, urlTemplate })), additions);
+    for (const site of added) {
+      assert.ok(site.isBuiltIn && site.order > legacy.sites.at(-1).order);
+      assert.equal(site.enabled, site.id !== 'gitdiagram');
+      assert.equal(site.shortcuts, undefined);
+    }
+    await options.reload();
+    await options.locator('#deepwiki[aria-checked=true]').waitFor();
+    assert.equal(await options.locator('#gitdiagram').count(), 0);
+    await options.close();
+    await loadRepository();
+    assert.deepEqual(await menuIds(), expected.filter(id => id !== 'gitdiagram'));
+    assert.deepEqual(await readConfig(), saved);
+  });
+
+  await t.test('keeps an existing custom equivalent instead of duplicating it', async () => {
+    const legacy = configured103();
+    const custom = legacy.sites.at(-1);
+    custom.urlTemplate = 'https://githubtree.mgks.dev/repo/{repoPath}';
+    await seedConfig(legacy);
+    await loadRepository();
+    const ids = await menuIds();
+    assert.ok(ids.includes(custom.id) && !ids.includes('githubtree'));
+    assert.ok(ids.includes('codewiki') && ids.includes('gitdiagram'));
+    await opens(() => page.keyboard.press('Control+Shift+Digit6'), 'https://githubtree.mgks.dev/repo/example/alpha');
+  });
+
+  await t.test('preserves the previous fallback when the selected site was disabled', async () => {
+    const legacy = configured103();
+    legacy.settings.defaultSiteId = 'github_dev';
+    for (const site of legacy.sites) site.enabled = site.category === 'ai';
+    await seedConfig(legacy);
+    await loadRepository();
+    assert.deepEqual(await menuIds(), ['deepwiki', 'zread', 'codewiki', 'gitdiagram', 'githubtree']);
+    await opens(() => button.click(), 'https://deepwiki.com/example/alpha');
+  });
+
+  await t.test('keeps a 1.0.3 profile with every site disabled inactive', async () => {
+    const legacy = configured103();
+    for (const site of legacy.sites) site.enabled = false;
+    await seedConfig(legacy);
+    await button.waitFor({ state: 'detached' });
+    const options = await openOptions();
+    await options.locator('nav button').nth(1).click();
+    await options.getByRole('button', { name: /GitHubTree/ }).waitFor();
+    await options.locator('nav button').first().click();
+    await options.getByRole('radiogroup').waitFor({ state: 'attached' });
+    assert.equal(await options.getByRole('radio').count(), 0);
+    assert.deepEqual(await readConfig(), legacy);
+    await options.close();
+  });
+
+  assert.deepEqual(externalRequests, expectedRequests, 'only explicit reader navigations may contact external sites');
 });

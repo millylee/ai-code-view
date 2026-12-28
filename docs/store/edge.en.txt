@@ -1,13 +1,15 @@
-Looking at an unfamiliar GitHub repository? Click Read next to the green Code button above the file list. The repository opens in GitHub.dev in a new tab, so you can keep the README in view.
+Looking at an unfamiliar GitHub repository? Click Read next to the green Code button above the file list. By default, the repository opens in GitHub.dev in a new tab, so you can keep the README in view.
 
 📖 Pick a tool for the task
-Hover over Read to see your options.
+Hover over Read to choose from eight built-in tools.
 • Browse files side by side in GitHub.dev or GitHub1s.
+• Explore the directory tree and inspect files with GitHubTree.
 • Look up a function or find where it’s used with Sourcegraph.
-• Start with an AI-generated project overview on ZRead or DeepWiki.
+• Read AI-generated project docs on ZRead, DeepWiki or Google Code Wiki. Google Code Wiki covers select public repositories.
+• View an architecture diagram with GitDiagram.
 
 ⌨️ Make it yours
-Click the extension icon to choose what opens when you click Read. Hide tools you rarely use, open links in the current tab, or assign a shortcut to each site. Try Ctrl+Shift+1 on a repository page to open GitHub1s.
+Click the extension icon to choose what opens when you click Read. Hide tools you rarely use, open links in the current tab, or assign shortcuts. Try Ctrl+Shift+1 on a repository page to open GitHub1s. Upgrading to 1.0.4 keeps your existing site settings. Google Code Wiki, GitDiagram and GitHubTree have no preset shortcuts.
 
-🔒 Before you open a private repository
-AI Code View puts the owner and repository name in the URL it opens on the site you choose. Check that you can share those details. The extension itself doesn’t upload source files or run AI models. Each site determines which repositories it supports.
+🔒 Before opening a site
+The browser opens a site only when you click Read, choose a menu item, or use a configured shortcut. The destination URL includes the repository owner and name. Check that you can share those details before opening a private repository. AI Code View doesn’t upload source files or run AI models. If a public repository has no cached diagram, GitDiagram may read its source code, generate an architecture diagram automatically, and save it publicly.

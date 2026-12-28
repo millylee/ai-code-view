@@ -1,5 +1,6 @@
-import { useState, useRef, useEffect, useMemo } from "react";
-import { ConfigManager, ExtensionConfig, ServiceSite, STORAGE_KEYS } from "../../utils/config";
+import { useState, useRef, useEffect, useLayoutEffect, useMemo } from "react";
+import { getSiteDescription } from "../../components/siteDescription";
+import { ConfigManager, ExtensionConfig, NEW_READER_SITES, ServiceSite, STORAGE_KEYS } from "../../utils/config";
 
 interface AppProps {
   repoPath: string;
@@ -14,10 +15,16 @@ function openSite(site: ServiceSite, repoPath: string, newTab: boolean) {
   }
 }
 
+function hasSiteNotice(site: ServiceSite) {
+  return site.isBuiltIn && (site.id === 'codewiki' || site.id === 'gitdiagram');
+}
+
 export function App({ repoPath }: AppProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [config, setConfig] = useState<ExtensionConfig | null>(null);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let revision = 0;
@@ -45,6 +52,36 @@ export function App({ repoPath }: AppProps) {
       ai: enabled.filter(site => site.category === 'ai'),
     };
   }, [config]);
+
+  useLayoutEffect(() => {
+    const container = containerRef.current;
+    const dropdown = dropdownRef.current;
+    if (!isOpen || !container || !dropdown) return;
+
+    const positionDropdown = () => {
+      const rect = container.getBoundingClientRect();
+      const viewport = document.scrollingElement ?? document.documentElement;
+      const margin = 8;
+      const gap = 4;
+      const below = viewport.clientHeight - rect.bottom - margin - gap;
+      const above = rect.top - margin - gap;
+      const openAbove = below < dropdown.scrollHeight && above > below;
+      dropdown.style.top = openAbove ? 'auto' : `calc(100% + ${gap}px)`;
+      dropdown.style.bottom = openAbove ? `calc(100% + ${gap}px)` : 'auto';
+      dropdown.style.maxHeight = `${Math.max(0, openAbove ? above : below)}px`;
+
+      const right = Math.min(viewport.clientWidth - margin, Math.max(rect.right, dropdown.offsetWidth + margin));
+      dropdown.style.right = `${rect.right - right}px`;
+    };
+
+    positionDropdown();
+    window.addEventListener('resize', positionDropdown);
+    window.addEventListener('scroll', positionDropdown, true);
+    return () => {
+      window.removeEventListener('resize', positionDropdown);
+      window.removeEventListener('scroll', positionDropdown, true);
+    };
+  }, [isOpen, sites]);
 
   useEffect(() => {
     if (!settings?.enableShortcuts) return;
@@ -123,11 +160,35 @@ export function App({ repoPath }: AppProps) {
   }
 
   const allSites = [...sites.source, ...sites.ai];
-  const defaultSite = allSites.find(site => site.id === settings.defaultSiteId) ?? allSites[0];
+  // A newly added source site should not displace an existing AI fallback on upgrade.
+  const defaultSite = allSites.find(site => site.id === settings.defaultSiteId)
+    ?? allSites.find(site => !site.isBuiltIn || !NEW_READER_SITES.some(reader => reader.id === site.id))
+    ?? allSites[0];
   if (!defaultSite) return null;
+
+  const buttonTitle = i18n.t('content.app.click_to_jump', [defaultSite.name]);
+  const renderSite = (site: ServiceSite) => {
+    const description = getSiteDescription(site);
+    return (
+      <div
+        key={site.id}
+        data-site-id={site.id}
+        className="dropdown-item"
+        onClick={(e) => handleSiteClick(site, e)}
+        title={description}
+      >
+        {site.name}
+        {settings.defaultSiteId === site.id && (
+          <span className="default-indicator">{i18n.t('content.app.default_indicator')}</span>
+        )}
+        {hasSiteNotice(site) && <span className="dropdown-note">{description}</span>}
+      </div>
+    );
+  };
 
   return (
     <div
+      ref={containerRef}
       className="read-button-container"
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
@@ -136,7 +197,7 @@ export function App({ repoPath }: AppProps) {
         className="read-button"
         type="button"
         onClick={(e) => handleSiteClick(defaultSite, e)}
-        title={i18n.t('content.app.click_to_jump', [defaultSite.name])}
+        title={hasSiteNotice(defaultSite) ? `${buttonTitle} ${getSiteDescription(defaultSite)}` : buttonTitle}
       >
         <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor">
           <path d="M8 16A8 8 0 1 1 8 0a8 8 0 0 1 0 16ZM6.5 5.5a.5.5 0 0 0-1 0v5a.5.5 0 0 0 .5.5h3a.5.5 0 0 0 0-1H6.5V5.5Z" />
@@ -147,24 +208,12 @@ export function App({ repoPath }: AppProps) {
         </svg>
       </button>
 
-      <div className={`read-dropdown ${isOpen ? "show" : ""}`}>
+      <div ref={dropdownRef} className={`read-dropdown ${isOpen ? "show" : ""}`}>
         {/* AI Analysis Sites */}
         {sites.ai.length > 0 && (
           <>
             <div className="dropdown-header">{i18n.t('content.app.ai_analysis')}</div>
-            {sites.ai.map((site) => (
-              <div
-                key={site.id}
-                className="dropdown-item"
-                onClick={(e) => handleSiteClick(site, e)}
-                title={i18n.t(site.description)}
-              >
-                {site.name}
-                {settings?.defaultSiteId === site.id && (
-                  <span className="default-indicator">{i18n.t('content.app.default_indicator')}</span>
-                )}
-              </div>
-            ))}
+            {sites.ai.map(renderSite)}
           </>
         )}
         
@@ -177,19 +226,7 @@ export function App({ repoPath }: AppProps) {
         {sites.source.length > 0 && (
           <>
             <div className="dropdown-header">{i18n.t('content.app.source_reading')}</div>
-            {sites.source.map((site) => (
-              <div
-                key={site.id}
-                className="dropdown-item"
-                onClick={(e) => handleSiteClick(site, e)}
-                title={i18n.t(site.description)}
-              >
-                {site.name}
-                {settings?.defaultSiteId === site.id && (
-                  <span className="default-indicator">{i18n.t('content.app.default_indicator')}</span>
-                )}
-              </div>
-            ))}
+            {sites.source.map(renderSite)}
           </>
         )}
       </div>

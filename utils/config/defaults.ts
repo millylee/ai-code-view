@@ -18,6 +18,43 @@ export const SITE_CATEGORIES: SiteCategory[] = [
   }
 ];
 
+// Only these additions should be merged into a saved list from 1.0.3 or earlier.
+export const NEW_READER_SITES: ServiceSite[] = [
+  {
+    id: 'codewiki',
+    name: 'Google Code Wiki',
+    description: 'sites.descriptions.codewiki',
+    category: 'ai',
+    urlTemplate: 'https://codewiki.google/github.com/{REPO_PATH}',
+    icon: 'file-text',
+    enabled: true,
+    order: 6,
+    isBuiltIn: true
+  },
+  {
+    id: 'gitdiagram',
+    name: 'GitDiagram',
+    description: 'sites.descriptions.gitdiagram',
+    category: 'ai',
+    urlTemplate: 'https://gitdiagram.com/{REPO_PATH}',
+    icon: 'external-link',
+    enabled: true,
+    order: 7,
+    isBuiltIn: true
+  },
+  {
+    id: 'githubtree',
+    name: 'GitHubTree',
+    description: 'sites.descriptions.githubtree',
+    category: 'source',
+    urlTemplate: 'https://githubtree.mgks.dev/repo/{REPO_PATH}/',
+    icon: 'github',
+    enabled: true,
+    order: 8,
+    isBuiltIn: true
+  }
+];
+
 /**
  * Default built-in site configurations
  * Note: Site names and descriptions should be obtained through i18n
@@ -102,7 +139,8 @@ export const DEFAULT_SITES: ServiceSite[] = [
       modifiers: ['ctrl', 'shift'],
       enabled: true
     }
-  }
+  },
+  ...NEW_READER_SITES
 ];
 
 /**
@@ -121,7 +159,7 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
 export const DEFAULT_CONFIG: ExtensionConfig = {
   sites: DEFAULT_SITES,
   settings: DEFAULT_SETTINGS,
-  version: '1.0.0'
+  version: '1.0.4'
 };
 
 /**
@@ -155,7 +193,8 @@ export const AVAILABLE_ICONS = [
 /**
  * URL template validation regex
  */
-export const URL_TEMPLATE_REGEX = /^https?:\/\/.+\{repoPath\}.*/;
+export const URL_TEMPLATE_REGEX = /^https?:\/\/.+\{(?:REPO_PATH|repoPath)\}/;
+export const REPO_PATH_PLACEHOLDER = /\{(?:REPO_PATH|repoPath)\}/;
 
 /**
  * Maximum custom sites count

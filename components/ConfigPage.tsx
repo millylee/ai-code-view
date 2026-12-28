@@ -8,7 +8,8 @@ import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/components/ui/use-toast';
 import { ExternalLink, Github, Search, FileText, Settings, Keyboard, Trash2, Edit, Eye, EyeOff, CheckCircle, XCircle } from 'lucide-react';
 import logoImage from '@/assets/logo.png';
-import { ConfigManager, ServiceSite, ExtensionSettings } from '@/utils/config';
+import { ConfigManager, DEFAULT_SITES, ServiceSite, ExtensionSettings } from '@/utils/config';
+import { getSiteDescription } from './siteDescription';
 import { ShortcutEditor } from './ShortcutEditor';
 
 interface ConfigPageProps {
@@ -32,12 +33,9 @@ export function ConfigPage({ activeTab, onTabChange }: ConfigPageProps) {
     const loadConfig = async () => {
       try {
         setIsLoading(true);
-        const [loadedSettings, loadedSites] = await Promise.all([
-          ConfigManager.getSettings(),
-          ConfigManager.getSites()
-        ]);
-        setSettings(loadedSettings);
-        setSites(loadedSites);
+        const config = await ConfigManager.getConfig();
+        setSettings(config.settings);
+        setSites(config.sites);
       } catch (error) {
         console.error('Failed to load configuration:', error);
       } finally {
@@ -170,7 +168,7 @@ export function ConfigPage({ activeTab, onTabChange }: ConfigPageProps) {
                       <ExternalLink className="w-5 h-5" />
                     )}
                     <div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="font-medium">{site.name}</span>
                         {site.isBuiltIn && (
                           <Badge variant="secondary" className="text-xs">
@@ -184,8 +182,8 @@ export function ConfigPage({ activeTab, onTabChange }: ConfigPageProps) {
                           {site.category === 'source' ? i18n.t('config.sites.source_reading') : i18n.t('config.sites.ai_analysis')}
                         </Badge>
                       </div>
-                      <p className="text-sm text-muted-foreground">{i18n.t(site.description)}</p>
-                      <p className="text-xs text-muted-foreground mt-1">{site.urlTemplate}</p>
+                      <p className="text-sm text-muted-foreground">{getSiteDescription(site)}</p>
+                      <p className="text-xs text-muted-foreground mt-1 break-all">{site.urlTemplate}</p>
                     </div>
                   </div>
                 </div>
@@ -195,6 +193,7 @@ export function ConfigPage({ activeTab, onTabChange }: ConfigPageProps) {
                     variant="ghost"
                     size="sm"
                     onClick={() => handleToggleSite(site.id, !site.enabled)}
+                    aria-label={`${site.enabled ? i18n.t('config.sites.disable_site') : i18n.t('config.sites.enable_site')} ${site.name}`}
                     title={site.enabled ? i18n.t('config.sites.disable_site') : i18n.t('config.sites.enable_site')}
                   >
                     {site.enabled ? (
@@ -322,16 +321,16 @@ export function ConfigPage({ activeTab, onTabChange }: ConfigPageProps) {
             {sites.map((site) => (
               <div
                 key={site.id}
-                className="flex items-center justify-between p-4 border rounded-lg"
+                className="flex flex-wrap items-center justify-between gap-3 p-4 border rounded-lg"
               >
-                <div className="flex items-center space-x-3">
+                <div className="flex flex-1 min-w-56 items-center space-x-3">
                   {site.category === 'source' ? (
                     <FileText className="w-5 h-5" />
                   ) : (
                     <ExternalLink className="w-5 h-5" />
                   )}
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="font-medium">{site.name}</span>
                       <Badge 
                         variant={site.category === 'source' ? 'default' : 'outline'} 
@@ -345,7 +344,7 @@ export function ConfigPage({ activeTab, onTabChange }: ConfigPageProps) {
                         </Badge>
                       )}
                     </div>
-                    <p className="text-sm text-muted-foreground">{i18n.t(site.description)}</p>
+                    <p className="text-sm text-muted-foreground">{getSiteDescription(site)}</p>
                   </div>
                 </div>
                 
@@ -437,11 +436,9 @@ export function ConfigPage({ activeTab, onTabChange }: ConfigPageProps) {
             <div className="space-y-2">
               <Label>{i18n.t('config.about.supported_platforms')}</Label>
               <div className="flex flex-wrap gap-2">
-                <Badge variant="secondary">Sourcegraph</Badge>
-                <Badge variant="secondary">GitHub.dev</Badge>
-                <Badge variant="secondary">GitHub1S</Badge>
-                <Badge variant="secondary">ZRead</Badge>
-                <Badge variant="secondary">DeepWiki</Badge>
+                {DEFAULT_SITES.map(site => (
+                  <Badge key={site.id} variant="secondary">{site.name}</Badge>
+                ))}
               </div>
             </div>
             
@@ -476,11 +473,11 @@ export function ConfigPage({ activeTab, onTabChange }: ConfigPageProps) {
             onValueChange={(value) => setSettings(prev => ({ ...prev, defaultSiteId: value }))}
           >
             {sites.filter(site => site.enabled).map((site) => (
-              <Label key={site.id} htmlFor={site.id} className="flex items-center justify-between p-3 border rounded-lg hover:bg-accent w-full cursor-pointer">
-                <div className="flex items-center space-x-3">
+              <Label key={site.id} htmlFor={site.id} className="flex flex-wrap items-center justify-between gap-3 p-3 border rounded-lg hover:bg-accent w-full cursor-pointer">
+                <div className="flex flex-1 min-w-56 items-center space-x-3">
                   <RadioGroupItem value={site.id} id={site.id} />
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       {site.category === 'source' ? (
                         <FileText className="w-5 h-5" />
                       ) : (
@@ -494,11 +491,11 @@ export function ConfigPage({ activeTab, onTabChange }: ConfigPageProps) {
                         {site.category === 'source' ? i18n.t('config.sites.source_reading') : i18n.t('config.sites.ai_analysis')}
                       </Badge>
                     </div>
-                    <p className="text-sm text-muted-foreground">{i18n.t(site.description)}</p>
+                    <p className="text-sm text-muted-foreground">{getSiteDescription(site)}</p>
                   </div>
                 </div>
                 <Badge variant="secondary" className="text-xs">
-                  {new URL(site.urlTemplate.replace('{REPO_PATH}', 'example/repo')).hostname}
+                  {new URL(ConfigManager.generateSiteUrl(site, 'example/repo')).hostname}
                 </Badge>
               </Label>
             ))}

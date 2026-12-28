@@ -84,11 +84,11 @@
   border-radius: 6px;
   box-shadow: 0 8px 24px rgba(140,149,159,0.2);
   z-index: 99999;
-  min-width: 200px;
-  margin-top: 4px;
+  width: min(288px, calc(100vw - 40px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
   display: none;
-  padding: 8px 0;
-  white-space: nowrap;
+  padding: 4px 0;
   box-sizing: border-box;
 }
 
@@ -112,7 +112,7 @@
   display: block;
   height: 1px;
   background: #d0d7de;
-  margin: 8px 0;
+  margin: 4px 0;
   border: none;
   box-sizing: border-box;
 }
@@ -121,7 +121,8 @@
   all: initial;
   font-family: inherit;
   display: block;
-  padding: 8px 16px;
+  padding: 5px 16px;
+  overflow-wrap: anywhere;
   color: #24292f;
   text-decoration: none;
   font-size: 14px;
@@ -137,6 +138,14 @@
 
 .dropdown-item:hover {
   background-color: #f6f8fa;
+}
+
+.dropdown-note {
+  display: block;
+  color: #57606a;
+  font-size: 12px;
+  line-height: 1.4;
+  margin-top: 2px;
 }
 
 .default-indicator {

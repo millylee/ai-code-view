@@ -19,7 +19,7 @@
 
 **Single purpose**
 
-Open the current GitHub repository in a user-selected code viewer, code search tool or AI documentation service.
+Open the current GitHub repository in a user-selected tool for browsing source files, searching code, reading AI-generated documentation or viewing architecture diagrams.
 
 **Storage permission**
 
@@ -27,7 +27,7 @@ Save the default site, enabled tools, tab preference and keyboard shortcuts in b
 
 **Host access**
 
-The content script runs only on https://github.com/* to identify repositories, add Read next to Code and handle configured shortcuts. It reads the owner and repository name from the URL and repository metadata or navigation links. Only a user action opens a link containing that owner and repository name at the chosen site.
+The content script runs only on https://github.com/* to identify repositories, add Read next to Code and handle configured shortcuts. It reads the owner and repository name from the URL and repository metadata or navigation links. The browser opens a link containing the owner and repository name at the chosen site only when the user clicks Read, selects a menu item or uses a configured shortcut.
 
 **Remote code** 选择 No。跳转到外部站点时，扩展不会把目标站点脚本加载为扩展代码。
 
@@ -39,7 +39,7 @@ The content script runs only on https://github.com/* to identify repositories, a
 
 | 字段 | English (US) | 简体中文 |
 | --- | --- | --- |
-| Summary | Open a GitHub repository in your preferred editor, search tool or AI wiki from the Read menu next to Code. | 在 GitHub 仓库的 Code 按钮旁点「阅读」，一键打开网页编辑器、代码搜索工具或 AI 项目文档。 |
+| Summary | Open the Read menu next to Code to browse source files, search code, or explore a GitHub repository’s AI docs and diagrams. | 从 GitHub 仓库 Code 按钮旁的「阅读」菜单打开工具，浏览源码、搜索代码、阅读 AI 文档或查看架构图。 |
 | Description | [英文 Markdown](firefox.en.md) | [中文 Markdown](firefox.zh-CN.md) |
 | Privacy policy | [英文](privacy.en.txt) | [中文](privacy.zh-CN.txt) |
 
@@ -56,7 +56,9 @@ The content script runs only on https://github.com/* to identify repositories, a
 
 ### Notes for reviewers
 
-Visit https://github.com/jirengu-inc/animating-resume on a desktop with a wide window. No GitHub login is needed to see Read next to the green Code button above the file list. Hover to see five tools. Click Read to open the repository in GitHub.dev, or choose GitHub1s in the menu and check the destination URL. Click the extension icon to change the default site, tab behavior, visible sites and shortcuts. The extension opens the selected service with the owner and repository name in the URL. That service may require sign-in or may not have indexed a given project.
+Visit https://github.com/jirengu-inc/animating-resume on a desktop with a wide window. No GitHub login is needed to see Read next to the green Code button above the file list. On a fresh installation, hover over Read to see eight tools grouped under AI Analysis and Source Reading. Click Read to open the repository in GitHub.dev, or choose GitHub1s in the menu and check the destination URL. Click the extension icon to change the default site, tab behavior, visible sites and shortcuts. Version 1.0.4 keeps existing site settings and adds Google Code Wiki, GitDiagram and GitHubTree without preset shortcuts.
+
+The destination URL includes the repository owner and name. Google Code Wiki covers select public repositories. For a public repository without a cached diagram, GitDiagram may read its source code, generate an architecture diagram automatically and save it publicly. GitHubTree shows the directory tree and file details.
 
 For Firefox, the submission includes a separate source archive with build instructions. The extension bundles its executable code locally.
 
