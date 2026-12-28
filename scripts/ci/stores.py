@@ -59,7 +59,9 @@ def request(host, method, path, headers, content=None, content_type="application
         response = connection.getresponse()
         if response.status not in allowed:
             raise RequestError(response.status)
-        if response.status == 202 and host == EDGE:
+        # Only POST starts an operation. Edge also returns 202 while polling
+        # a known operation, sometimes with no Location or response body.
+        if response.status == 202 and host == EDGE and method == "POST":
             location = response.getheader("Location", "")
             return {"op": identifier(urlsplit(location).path.rstrip("/").rsplit("/", 1)[-1])}
         raw = response.read(4_194_305)
@@ -188,22 +190,43 @@ def chrome(rel, files, record):
 
 def edge_poll(headers, base, op):
     path = f"{base}/operations/{identifier(op)}"
-    result = poll(lambda: request(EDGE, "GET", path, headers),
-                  lambda r: r.get("status") in ("Succeeded", "Failed"))
-    check(result.get("id", op) == op, "Unexpected Edge operation")
+
+    def finished(result):
+        check(isinstance(result, dict) and result.get("id", op) == op, "Unexpected Edge operation")
+        status = result.get("status")
+        check(status in (None, "InProgress", "Succeeded", "Failed"), "Unknown Edge operation state")
+        return status in ("Succeeded", "Failed")
+
+    result = poll(lambda: request(EDGE, "GET", path, headers, allowed=(200, 202)), finished)
     if result["status"] == "Failed":
         raise EdgeRejected("Edge operation failed. Review its ID in Partner Center.")
+    check(not result.get("errorCode") and not result.get("errors"), "Contradictory Edge operation result")
 
 
-def edge(rel, files, record, pending_id=None):
+def edge(rel, files, record, pending_id=None, upload_id=None):
     headers = {"Authorization": "ApiKey " + required("EDGE_API_KEY"),
                "X-ClientID": required("EDGE_CLIENT_ID")}
     if not pending_id:
         package = EDGE_PATH + "/draft/package"
+        if upload_id:
+            edge_poll(headers, package, upload_id)
+            # An upload result identifies a historical operation. The publish
+            # API targets the mutable current draft, with no version precondition.
+            raise RuntimeError(f"Edge upload succeeded. Verify the current {rel.version} draft and submit "
+                               "it in Partner Center. No publish request was sent on this retry.")
+        data = files[0].read_bytes()
         upload = write_store(record, "Edge upload requested", EDGE, "POST", package, headers,
-                             files[0].read_bytes(), "application/zip", (202,))
-        print("Edge upload:", identifier(upload["op"]))
-        edge_poll(headers, package, upload["op"])
+                             data, "application/zip", (202,))
+        upload_id = identifier(upload["op"])
+        print("Edge upload:", upload_id)
+        record("pending", "Edge upload operation " + upload_id)
+        edge_poll(headers, package, upload_id)
+        # The release may have changed while the uploaded ZIP was processed.
+        latest = api("releases/latest")
+        check(latest["tag_name"] == rel.tag and not latest["draft"] and not latest["prerelease"]
+              and any(a["name"] == files[0].name and a["state"] == "uploaded"
+                      and a["digest"] == "sha256:" + hashlib.sha256(data).hexdigest() for a in latest["assets"]),
+              "Latest release or Edge ZIP changed. Check the draft before publishing.")
         published = write_store(record, "Edge publish requested", EDGE, "POST", EDGE_PATH, headers,
                                 {"notes": notes(rel, "Edge")}, allowed=(202,))
         pending_id = identifier(published["op"])
@@ -311,11 +334,14 @@ def submit(rel, head, channel, files):
         print(f"{context} already accepted. Skipping submission.")
         return
     check(not prior or prior.get("state") in ("pending", "failure"), "Uncertain previous store state")
-    pending_id = None
+    pending_id = upload_id = None
     if prior.get("state") == "pending":
-        op = re.fullmatch(r"Edge operation ([A-Za-z0-9_-]+)", prior.get("description") or "")
+        op = re.fullmatch(r"Edge (upload )?operation ([A-Za-z0-9_-]+)", prior.get("description") or "")
         check(channel == "edge" and op, "Uncertain earlier request. Verify the store dashboard before retrying.")
-        pending_id = op[1]
+        if op[1]:
+            upload_id = op[2]
+        else:
+            pending_id = op[2]
 
     def record(state, message):
         api(f"statuses/{head}", {"state": state, "context": context, "description": message,
@@ -323,7 +349,7 @@ def submit(rel, head, channel, files):
 
     try:
         if channel == "edge":
-            response = edge(rel, files, record, pending_id)
+            response = edge(rel, files, record, pending_id, upload_id)
         elif channel == "chrome":
             response = chrome(rel, files, record)
         else:

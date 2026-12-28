@@ -1,6 +1,7 @@
 # Adapted from Yopo. Copyright (c) 2026, Milly. See scripts/ci/LICENSE.
 # SPDX-License-Identifier: BSD-2-Clause
 """Offline tests. All network traffic, GitHub writes and credentials are mocked."""
+import hashlib
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -33,6 +34,33 @@ class TransportTests(unittest.TestCase):
         self.assertEqual(result, {"op": "abc-123"})
         connect.assert_called_once_with(stores.EDGE, timeout=45)
 
+    @patch("http.client.HTTPSConnection")
+    def test_edge_post_202_still_requires_location(self, connect):
+        response = connect.return_value.getresponse.return_value
+        response.status = 202
+        response.getheader.return_value = ""
+        for suffix in ("", "/draft/package"):
+            with self.assertRaisesRegex(ValueError, "operation identifier"):
+                stores.request(stores.EDGE, "POST", stores.EDGE_PATH + suffix, {}, allowed=(202,))
+
+    @patch("time.sleep")
+    @patch("http.client.HTTPSConnection")
+    def test_edge_get_202_polls_until_explicit_status(self, connect, sleep):
+        response = connect.return_value.getresponse.return_value
+        for suffix in ("", "/draft/package"):
+            with self.subTest(suffix=suffix):
+                connect.reset_mock()
+                response.status = 202
+                response.read.side_effect = [b"", b'{"status":"InProgress"}', b'{"id":"op","status":"Succeeded"}']
+                stores.edge_poll({}, stores.EDGE_PATH + suffix, "op")
+                self.assertEqual(connect.call_count, 3)
+                response.getheader.assert_not_called()
+                self.assertEqual(connect.return_value.request.call_args.args,
+                                 ("GET", stores.EDGE_PATH + suffix + "/operations/op"))
+                response.read.side_effect = [b'{"status":"Failed"}']
+                with self.assertRaises(stores.EdgeRejected):
+                    stores.edge_poll({}, stores.EDGE_PATH + suffix, "op")
+
 
 class StoreTests(unittest.TestCase):
     def setUp(self):
@@ -58,6 +86,10 @@ class StoreTests(unittest.TestCase):
         self.release = self.start(patch.object(stores, "release_for_store", return_value=self.files))
         self.previous = self.start(patch.object(stores, "previous", return_value={}))
         self.api = self.start(patch.object(stores, "api"))
+        self.latest = {"tag_name": self.rel.tag, "draft": False, "prerelease": False, "assets": [{
+            "name": self.files[0].name, "state": "uploaded",
+            "digest": "sha256:" + hashlib.sha256(self.files[0].read_bytes()).hexdigest()}]}
+        self.api.return_value = self.latest
         self.send = self.start(patch.object(stores, "request"))
         self.start(patch("time.sleep"))
         self.start(patch("builtins.print"))
@@ -74,7 +106,7 @@ class StoreTests(unittest.TestCase):
         stores.submit(self.rel, self.head, channel, self.files)
 
     def states(self):
-        return [c.args[1]["state"] for c in self.api.call_args_list]
+        return [c.args[1]["state"] for c in self.api.call_args_list if c.args[0].startswith("statuses/")]
 
     def paths(self):
         return [(c.args[1], c.args[2]) for c in self.send.call_args_list]
@@ -153,7 +185,10 @@ class StoreTests(unittest.TestCase):
         self.send.side_effect = [{"op":"zip-id"}, {"status":"InProgress"}, {"status":"Succeeded"},
                                  {"op":"submit-id"}, {"status":"Succeeded"}]
         self.run_channel("edge")
-        self.assertEqual(self.states(), ["pending", "pending", "pending", "success"])
+        self.assertEqual(self.states(), ["pending", "pending", "pending", "pending", "success"])
+        self.assertEqual(self.api.call_args_list[1].args[1]["description"], "Edge upload operation zip-id")
+        self.assertEqual(self.api.call_args_list[-2].args[1]["description"], "Edge operation submit-id")
+        self.assertEqual(self.paths()[1], ("GET", stores.EDGE_PATH + "/draft/package/operations/zip-id"))
         self.assertEqual(self.paths()[-1], ("GET", stores.EDGE_PATH + "/operations/submit-id"))
         self.assertIn("43e92b2b-b6c9-46d9-98dd-af7a3801a2c9", self.paths()[0][1])
         self.assertEqual(self.send.call_args.args[3], {"Authorization": "ApiKey test", "X-ClientID": "test"})
@@ -172,8 +207,55 @@ class StoreTests(unittest.TestCase):
         self.send.side_effect = [{"op":"zip-id"}, {"status":"Failed"}]
         with self.assertRaises(stores.EdgeRejected):
             self.run_channel("edge")
-        self.assertEqual(self.states(), ["pending", "failure"])
+        self.assertEqual(self.states(), ["pending", "pending", "failure"])
         self.assertEqual(len(self.paths()), 2)
+
+    def test_edge_timeout_during_upload_retry_never_publishes_stale_draft(self):
+        self.send.side_effect = [{"op": "zip-id"}, *([{}] * 45)]
+        with self.assertRaisesRegex(RuntimeError, "still pending"):
+            self.run_channel("edge")
+        self.assertEqual(self.send.call_count, 46)
+        self.previous.return_value = self.api.call_args.args[1]
+        self.assertEqual(self.previous.return_value["description"], "Edge upload operation zip-id")
+        self.api.reset_mock()
+        self.send.reset_mock()
+        self.send.side_effect = [{"status": "Succeeded", "id": "zip-id"}]
+        with self.assertRaisesRegex(RuntimeError, "Partner Center"):
+            self.run_channel("edge")
+        self.assertEqual(self.paths(), [("GET", stores.EDGE_PATH + "/draft/package/operations/zip-id")])
+        self.api.assert_not_called()
+
+    def test_edge_changed_release_stops_after_upload(self):
+        for alteration in ({"tag_name": "v1.0.5"}, {"assets": []}, {"draft": True}, {"prerelease": True}):
+            self.send.reset_mock()
+            self.api.return_value = {**self.latest, **alteration}
+            self.send.side_effect = [{"op": "zip-id"}, {"status": "Succeeded"}]
+            with self.assertRaisesRegex(ValueError, "release or Edge ZIP changed"):
+                self.run_channel("edge")
+            self.assertEqual(self.send.call_count, 2)
+            self.assertEqual(self.states()[-1], "pending")
+
+    def test_edge_unknown_operation_results_never_clear_pending(self):
+        for state in ({"status": "Unknown"}, {"status": "Succeeded", "id": "other"},
+                      {"status": "Failed", "id": "other"}, {"status": "Succeeded", "errorCode": "conflict"}):
+            for label in ("Edge upload operation", "Edge operation"):
+                self.previous.return_value = {"state": "pending", "description": label + " zip-id"}
+                self.send.return_value = state
+                with self.assertRaises(ValueError):
+                    self.run_channel("edge")
+        self.assertTrue(all(method == "GET" for method, _ in self.paths()))
+        self.api.assert_not_called()
+
+    def test_edge_unknown_publish_request_never_falls_back_to_upload(self):
+        self.send.side_effect = [{"op": "zip-id"}, {"status": "Succeeded"}, TimeoutError()]
+        with self.assertRaises(TimeoutError):
+            self.run_channel("edge")
+        self.previous.return_value = self.api.call_args.args[1]
+        self.assertEqual(self.previous.return_value["description"], "Edge publish requested")
+        self.send.reset_mock()
+        with self.assertRaisesRegex(ValueError, "Uncertain"):
+            self.run_channel("edge")
+        self.send.assert_not_called()
 
     def test_firefox_listed_version_includes_source(self):
         self.send.side_effect = [self.addon, self.listing, {"uuid": "example-uuid"}, {"processed": False},

@@ -44,7 +44,19 @@ gh workflow run build.yml --ref v1.2.3 -f retry_store=firefox
 | `success` | 同一提交、标签和商店会跳过重复提交。到后台跟踪审核。 |
 | 旧版仍在审核 | Chrome 遇到其他待审或暂存版本会停止。Firefox 会检查含待审版本的列表，首次审核未通过前暂停新版本提交。Edge 由 Partner Center 返回操作结果。旧版处理完毕后再重试。 |
 | 缺少配置或明确失败 | 修复对应环境或商店问题后，单独重试。若需修改扩展代码，递增版本重新发布。 |
-| `pending` 或请求超时 | 若记录为 `Edge operation <ID>`，重试只查询原发布操作。其余未确认请求会阻止自动重发。对照 [Chrome 开发者后台](https://chrome.google.com/webstore/devconsole/)、[Partner Center](https://partner.microsoft.com/dashboard) 或 [AMO 开发者中心](https://addons.mozilla.org/developers/) 核实结果，交由维护者处理，勿直接清除状态。 |
+| `pending` 或请求超时 | 对照 [Chrome 开发者后台](https://chrome.google.com/webstore/devconsole/)、[Partner Center](https://partner.microsoft.com/dashboard) 或 [AMO 开发者中心](https://addons.mozilla.org/developers/) 核实结果，勿直接清除状态。Edge 的处理方式取决于已记录的操作 ID。 |
+
+### Edge 上传和提审中断后如何处理
+
+Edge 先上传 ZIP 更新草稿，再提交当前草稿供审核。两个阶段各有一个操作 ID。查询返回 HTTP 202 且尚无明确结果时，脚本会继续轮询，最多查询 45 次。正常运行中，上传成功后脚本会再次核对最新正式标签和 Edge 包的 SHA-256，核对通过才会提交草稿。
+
+| `pending` 记录 | 按原标签重试 Edge 时的行为 |
+| --- | --- |
+| `Edge upload operation <ID>` | 只查询原上传操作。即使上传成功，也无法据此确认当前草稿未被替换，任务会停止并保留 `pending`。在 Partner Center 核对包版本、文件名与上传记录，确认没有其他改动或在审提交后，再提交这份草稿。 |
+| `Edge operation <ID>` | 只查询原提审操作。明确成功后记为 `success`，无需再次提交。 |
+| 只有 `Edge upload requested`、`Edge publish requested` 或结果不明 | 自动重发会被阻止。先核对运行日志、草稿和审核记录。**不要重复上传或提审**，尤其是后台已显示 `In review` 时。 |
+
+按标签重试使用该标签指向的工作流和脚本。上述 HTTP 202 处理和上传 ID 记录从包含修复的下一个正式标签生效。重跑 `v1.0.4` 仍会使用原代码，不会加载 `main` 上的修复。
 
 ## 首次配置
 
