@@ -69,3 +69,5 @@ pnpm compile
 运行 `pnpm zip:all` 可在 `.output/` 生成三份扩展 ZIP 和一份供 Firefox 审核的源码 ZIP。Firefox 在 `about:debugging` 的「此 Firefox」页面临时加载 `.output/firefox-mv3/manifest.json`。审核复现步骤见 [BUILD.md](BUILD.md)。
 
 发布前请在真实的个人仓库和组织仓库检查 Code 与阅读按钮的间距、菜单点击、窄屏布局，以及进入文件页、Issues 页再返回时的显示状态。
+
+维护者可推送受保护的 `vX.Y.Z` 标签，自动创建 GitHub Release 并分别向 Chrome、Edge 和 Firefox 提交更新。配置、仅构建和单店重试见[发布操作指南](docs/store/automation.md)。

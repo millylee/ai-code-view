@@ -1,4 +1,8 @@
 @import 'tailwindcss';
+/* Release tooling is not part of the Firefox source archive. */
+@source not '../scripts/ci';
+@source not '../.github';
+@source not '../docs/store/automation.md';
 
 :root {
   --font-size: 14px;

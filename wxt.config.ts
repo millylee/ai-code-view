@@ -35,7 +35,7 @@ export default defineConfig({
   zip: {
     // Tailwind scans these files when generating the options stylesheet.
     includeSources: ['.gitignore', 'docs/store/capture.mjs', 'tests/extension.test.mjs'],
-    excludeSources: ['docs/**'],
+    excludeSources: ['docs/**', 'scripts/ci/**'],
   },
   webExt: { disabled: true },
 });
